@@ -9,21 +9,27 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
-#include <QGridLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QScrollArea>
+#include <QPainterPath>
 #include <QScrollBar>
 #include <QStyle>
 #include <QUrl>
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 static constexpr int STOP_LOCK_MS = 1500;
+static constexpr int WIDE_DOCK = 560;    /* mulai lebar ini, kamera dan output berdampingan */
+static constexpr int COMPACT_DOCK = 270; /* di bawah lebar ini, tombol output cukup ikon */
+static constexpr int SOURCE_WIDTH = 135; /* lebar nyaman satu kamera */
+static constexpr int ROW_GAP = 3;
+static constexpr int SOURCE_TIGHT = 100; /* lebar paling sempit, dipakai kalau tidak muat ke bawah */
 
 static QString T(const char *key)
 {
@@ -46,21 +52,43 @@ static void setProp(QWidget *w, const char *name, const QVariant &value)
 	w->style()->polish(w);
 }
 
-static QFrame *card(QVBoxLayout *&layout)
+/* Ikon digambar sendiri supaya sama di semua versi dan tema OBS. */
+static QIcon barIcon(bool gear, const QColor &color)
 {
-	auto *frame = new QFrame;
-	frame->setObjectName("bsCard");
-	layout = new QVBoxLayout(frame);
-	layout->setContentsMargins(12, 9, 12, 10);
-	layout->setSpacing(8);
-	return frame;
+	QPixmap pm(64, 64);
+	pm.fill(Qt::transparent);
+	QPainter p(&pm);
+	p.setRenderHint(QPainter::Antialiasing);
+	p.setPen(Qt::NoPen);
+	p.setBrush(color);
+	QPainterPath path;
+	if (gear) {
+		QPolygonF teeth;
+		for (int i = 0; i < 32; i++) {
+			const double r = (i % 4 == 1 || i % 4 == 2) ? 29 : 21;
+			const double a = (i + 0.5) * 2 * 3.14159265358979 / 32;
+			teeth << QPointF(32 + r * std::cos(a), 32 + r * std::sin(a));
+		}
+		path.addPolygon(teeth);
+		path.closeSubpath();
+		QPainterPath hole;
+		hole.addEllipse(QPointF(32, 32), 9, 9);
+		path = path.subtracted(hole);
+	} else {
+		path.addRoundedRect(5, 12, 28, 20, 5, 5);
+		QPainterPath front;
+		front.addRoundedRect(5, 19, 54, 35, 6, 6);
+		path = path.united(front);
+	}
+	p.drawPath(path);
+	return QIcon(pm);
 }
 
 static QComboBox *combo(const char *accessible)
 {
 	auto *box = new QComboBox;
 	box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-	box->setMinimumContentsLength(6);
+	box->setMinimumContentsLength(4);
 	box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 	box->setAccessibleName(T(accessible));
 	return box;
@@ -80,8 +108,10 @@ void ElideLabel::paintEvent(QPaintEvent *)
 	QPainter p(this);
 	p.setPen(palette().color(foregroundRole()));
 	p.setFont(font());
+	const int room = contentsRect().width();
+	const bool full = brief.isEmpty() || fontMetrics().horizontalAdvance(text()) <= room;
 	p.drawText(contentsRect(), Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine,
-		   fontMetrics().elidedText(text(), Qt::ElideRight, contentsRect().width()));
+		   fontMetrics().elidedText(full ? text() : brief, Qt::ElideRight, room));
 }
 
 /* ---- SourceRow ---- */
@@ -90,61 +120,74 @@ SourceRow::SourceRow(const QString &uuid_, QWidget *parent) : QFrame(parent), uu
 {
 	setObjectName("bsRow");
 	setCursor(Qt::PointingHandCursor);
+	/* Lebar dibagi rata oleh grid, tidak tergantung panjang nama. */
+	setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+	setMinimumWidth(80);
 	check = new QCheckBox(this);
 	check->setAttribute(Qt::WA_TransparentForMouseEvents);
 	name = new ElideLabel(this);
 	name->setObjectName("bsRowName");
-	sub = new ElideLabel(this);
-	sub->setObjectName("bsSub");
-	pill = new QLabel(this);
-	pill->setObjectName("bsPill");
-	pill->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+	mark = new QLabel(this);
+	mark->setObjectName("bsMark");
+	mark->hide();
 
-	auto *text = new QVBoxLayout;
-	text->setSpacing(1);
-	text->addWidget(name);
-	text->addWidget(sub);
 	auto *row = new QHBoxLayout(this);
-	row->setContentsMargins(10, 5, 10, 5);
-	row->setSpacing(8);
+	row->setContentsMargins(7, 4, 7, 4);
+	row->setSpacing(5);
 	row->addWidget(check);
-	row->addLayout(text, 1);
-	row->addWidget(pill);
+	row->addWidget(name, 1);
+	row->addWidget(mark);
 	connect(check, &QCheckBox::toggled, this, [this](bool on) {
 		setProp(this, "picked", on);
 		emit toggled(on);
 	});
 }
 
-void SourceRow::setSource(const QString &title, const QString &detail)
+void SourceRow::setName(const QString &title, const QString &brief)
 {
 	name->setText(title);
+	name->brief = brief;
+	name->update();
 	check->setAccessibleName(title);
-	sub->setText(detail);
-	setToolTip(title);
 }
 
-void SourceRow::setInfo(const IsoInfo &info, const QString &detail)
+void SourceRow::setInfo(const IsoInfo &info, const QString &detail, bool hasPicture)
 {
-	static const char *keys[] = {"Status.Standby", "Status.Recording", "Status.Saving", "Status.Error"};
-	static const char *states[] = {"standby", "recording", "saving", "error"};
-	const int i = (int)info.status;
-	pill->setText(T(keys[i]));
-	setProp(pill, "state", states[i]);
-	pill->setVisible(check->isChecked() || info.status != IsoStatus::Standby);
-
-	QString line = detail;
-	if (info.status == IsoStatus::Error) {
-		line = info.error;
-	} else if (info.status != IsoStatus::Standby) {
-		line = prettySize((qint64)info.bytes);
+	QString tip = name->text() + "\n" + detail;
+	QString text, state;
+	switch (info.status) {
+	case IsoStatus::Recording:
+		text = "●";
+		state = info.skippedFrames ? "warn" : "recording";
+		tip += "\n" + T("Status.Recording") + " · " + prettySize((qint64)info.bytes);
 		if (info.fellBack)
-			line += " · " + T("Row.Fallback");
+			tip += " · " + T("Row.Fallback");
 		if (info.skippedFrames)
-			line += " · " + T("Row.Skipped").arg(info.skippedFrames);
+			tip += " · " + T("Row.Skipped").arg(info.skippedFrames);
+		break;
+	case IsoStatus::Saving:
+		text = "…";
+		state = "warn";
+		tip += "\n" + T("Status.Saving");
+		break;
+	case IsoStatus::Error:
+		text = T("Status.Error");
+		state = "error";
+		tip += "\n" + info.error;
+		break;
+	case IsoStatus::Standby:
+		if (!hasPicture) {
+			text = "!";
+			state = "warn";
+		}
+		break;
 	}
-	sub->setText(line);
-	setToolTip(info.status == IsoStatus::Error ? name->text() + "\n" + info.error : name->text());
+	mark->setText(text);
+	mark->setVisible(!text.isEmpty());
+	setProp(mark, "state", state);
+	setProp(this, "failed", info.status == IsoStatus::Error);
+	setToolTip(tip);
+	check->setAccessibleDescription(tip);
 }
 
 void SourceRow::setLocked(bool on)
@@ -162,48 +205,56 @@ void SourceRow::mouseReleaseEvent(QMouseEvent *e)
 
 /* ---- OutputRow ---- */
 
-/* Satu output layar: nama, scene, layar, tombol tayang. Jumlahnya diatur di Pengaturan. */
+/* Satu output layar. Baris ini tampil di halaman utama (nama, scene, tombol);
+ * nama dan layarnya diatur di `setup`, baris pasangannya di halaman pengaturan. */
 class OutputRow : public QFrame {
 public:
 	OutputRow()
 	{
-		setObjectName("bsRow");
+		setObjectName("bsOutput");
+		nameLabel = new ElideLabel;
+		nameLabel->setObjectName("bsRowName");
+		nameLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+		nameLabel->setMinimumWidth(48);
+		sceneBox = combo("Display.Scene");
+		sceneBox->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+		sceneBox->setMinimumWidth(70);
+		toggle = new QPushButton;
+		toggle->setObjectName("bsDisplayButton");
+		toggle->setFocusPolicy(Qt::TabFocus);
+		toggle->setCursor(Qt::PointingHandCursor);
+		auto *line = new QHBoxLayout(this);
+		line->setContentsMargins(7, 0, 0, 0);
+		line->setSpacing(6);
+		line->addWidget(nameLabel, 2);
+		line->addWidget(sceneBox, 3);
+		line->addWidget(toggle);
+
+		setup = new QWidget;
 		nameEdit = new QLineEdit;
-		nameEdit->setObjectName("bsName");
 		nameEdit->setMaxLength(40);
 		nameEdit->setToolTip(T("Output.Rename"));
 		nameEdit->setAccessibleName(T("Output.Name"));
-		toggle = new QPushButton;
-		toggle->setObjectName("bsDisplayButton");
-		toggle->setCursor(Qt::PointingHandCursor);
-		sceneBox = combo("Display.Scene");
+		nameEdit->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+		nameEdit->setMinimumWidth(70);
 		screenBox = combo("Display.Screen");
-
-		auto *head = new QHBoxLayout;
-		head->addWidget(nameEdit, 1);
-		head->addWidget(toggle);
-
-		auto *grid = new QGridLayout;
-		grid->setHorizontalSpacing(8);
-		grid->setVerticalSpacing(6);
-		grid->addWidget(label(T("Display.Scene"), "bsField"), 0, 0);
-		grid->addWidget(sceneBox, 0, 1);
-		grid->addWidget(label(T("Display.Screen"), "bsField"), 1, 0);
-		grid->addWidget(screenBox, 1, 1);
-
-		auto *col = new QVBoxLayout(this);
-		col->setContentsMargins(10, 8, 10, 8);
-		col->setSpacing(6);
-		col->addLayout(head);
-		col->addLayout(grid);
+		screenBox->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+		screenBox->setMinimumWidth(90);
+		line = new QHBoxLayout(setup);
+		line->setContentsMargins(0, 0, 0, 0);
+		line->setSpacing(6);
+		line->addWidget(nameEdit, 2);
+		line->addWidget(screenBox, 3);
 	}
 
 	QString sceneUuid;  /* scene yang dipilih */
 	QString screenName; /* layar yang dipilih */
 	QString shownOn;    /* layar tempat output ini sedang tayang, kosong kalau mati */
-	QLineEdit *nameEdit;
+	ElideLabel *nameLabel;
 	QComboBox *sceneBox, *screenBox;
 	QPushButton *toggle;
+	QWidget *setup;
+	QLineEdit *nameEdit;
 };
 
 /* ---- ControlDock ---- */
@@ -211,6 +262,10 @@ public:
 ControlDock::ControlDock(QWidget *parent) : QWidget(parent)
 {
 	setObjectName("ElQurraStudio");
+}
+
+void ControlDock::init()
+{
 	buildUi();
 	applyStyle();
 	applyOutputs(settings.outputs);
@@ -255,7 +310,7 @@ ControlDock::~ControlDock()
 
 void ControlDock::shutdown()
 {
-	if (closed)
+	if (closed || !scroll)
 		return;
 	closed = true;
 	ticker.stop();
@@ -271,74 +326,115 @@ void ControlDock::shutdown()
 		row->shownOn.clear();
 }
 
-void ControlDock::buildUi()
+QWidget *ControlDock::buildMainPage()
 {
-	auto *outer = new QVBoxLayout(this);
-	outer->setContentsMargins(0, 0, 0, 0);
-	outer->setSpacing(0);
+	auto *page = new QWidget;
+	auto *column = new QVBoxLayout(page);
+	column->setContentsMargins(0, 0, 0, 0);
+	split = new QBoxLayout(QBoxLayout::TopToBottom);
+	split->setSpacing(9);
+	column->addLayout(split);
+	column->addStretch(1);
 
-	auto *scroll = new QScrollArea;
-	scroll->setObjectName("bsScroll");
-	scroll->setWidgetResizable(true);
-	scroll->setFrameShape(QFrame::NoFrame);
-	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-	auto *body = new QWidget;
-	body->setObjectName("bsBody");
-	auto *column = new QVBoxLayout(body);
-	column->setContentsMargins(8, 8, 8, 8);
-	column->setSpacing(8);
-	scroll->setWidget(body);
-	outer->addWidget(scroll, 1);
+	auto section = [this](const char *title, QLabel *note, QWidget *extra) {
+		auto *w = new QWidget;
+		auto *l = new QVBoxLayout(w);
+		l->setContentsMargins(0, 0, 0, 0);
+		l->setSpacing(4);
+		auto *head = new QHBoxLayout;
+		head->setSpacing(8);
+		head->addWidget(label(T(title), "bsTitle"));
+		head->addWidget(note, 1);
+		if (extra)
+			head->addWidget(extra);
+		l->addLayout(head);
+		split->addWidget(w, 1);
+		return l;
+	};
 
-	QVBoxLayout *l;
-
-	/* Daftar source */
-	column->addWidget(card(l));
-	auto *head = new QHBoxLayout;
-	head->addWidget(label(T("Iso.Title"), "bsTitle"));
-	countLabel = label("", "bsSub");
-	head->addWidget(countLabel, 1);
+	/* Kamera yang direkam */
+	diskLabel = new ElideLabel;
+	diskLabel->setObjectName("bsSub");
 	allButton = new QToolButton;
 	allButton->setObjectName("bsLink");
 	allButton->setCursor(Qt::PointingHandCursor);
-	head->addWidget(allButton);
-	l->addLayout(head);
+	QVBoxLayout *l = section("Iso.Title", diskLabel, allButton);
 	emptyLabel = label(T("Iso.Empty"), "bsSub");
 	emptyLabel->setWordWrap(true);
 	l->addWidget(emptyLabel);
-	rowsLayout = new QVBoxLayout;
-	rowsLayout->setSpacing(6);
+	rowsLayout = new QGridLayout;
+	rowsLayout->setSpacing(ROW_GAP);
 	l->addLayout(rowsLayout);
+	l->addStretch(0);
 
 	/* Output layar */
-	column->addWidget(card(l));
-	head = new QHBoxLayout;
-	head->addWidget(label(T("Output.Title"), "bsTitle"));
-	head->addStretch(1);
-	l->addLayout(head);
+	liveLabel = label("", "bsLive");
+	l = section("Output.Title", liveLabel, nullptr);
 	outputsLayout = new QVBoxLayout;
-	outputsLayout->setSpacing(6);
+	outputsLayout->setSpacing(ROW_GAP);
 	l->addLayout(outputsLayout);
+	l->addStretch(0);
+	return page;
+}
 
-	/* Pengaturan rekaman dan output */
-	column->addWidget(card(l));
-	settingsButton = new QToolButton;
-	settingsButton->setObjectName("bsFold");
-	settingsButton->setText(T("Settings.Title"));
-	settingsButton->setCheckable(true);
-	settingsButton->setArrowType(Qt::RightArrow);
-	settingsButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-	settingsButton->setCursor(Qt::PointingHandCursor);
-	l->addWidget(settingsButton);
-	settingsPanel = new QWidget;
-	auto *form = new QFormLayout(settingsPanel);
-	form->setContentsMargins(0, 0, 0, 0);
-	form->setHorizontalSpacing(10);
-	form->setVerticalSpacing(7);
+/* Hal yang diatur sekali per acara, dipisah dari yang dipakai saat acara berjalan. */
+QWidget *ControlDock::buildSetupPage()
+{
+	auto *page = new QWidget;
+	auto *column = new QVBoxLayout(page);
+	column->setContentsMargins(0, 0, 0, 0);
+	column->setSpacing(7);
+
+	auto *head = new QHBoxLayout;
+	head->setSpacing(4);
+	auto *back = new QToolButton;
+	back->setObjectName("bsLink");
+	back->setText("‹ " + T("Setup.Back"));
+	back->setCursor(Qt::PointingHandCursor);
+	connect(back, &QToolButton::clicked, this, [this] { showSetup(false); });
+	auto tab = [this](const char *key, int index) {
+		auto *b = new QToolButton;
+		b->setObjectName("bsTab");
+		b->setText(T(key));
+		b->setCheckable(true);
+		b->setCursor(Qt::PointingHandCursor);
+		connect(b, &QToolButton::clicked, this, [this, index] { showSetupTab(index); });
+		return b;
+	};
+	tabScreens = tab("Setup.Screens", 0);
+	tabRecording = tab("Setup.Recording", 1);
+	head->addWidget(back);
+	head->addStretch(1);
+	head->addWidget(tabScreens);
+	head->addWidget(tabRecording);
+	column->addLayout(head);
+
+	/* Tab Layar: jumlah, lalu nama dan layar tiap output */
+	screensTab = new QWidget;
+	auto *screens = new QVBoxLayout(screensTab);
+	screens->setContentsMargins(0, 0, 0, 0);
+	screens->setSpacing(4);
 	outputCountSpin = new QSpinBox;
 	outputCountSpin->setRange(Settings::OUTPUT_MIN, Settings::OUTPUT_MAX);
 	outputCountSpin->setAccessibleName(T("Output.Count"));
 	outputCountSpin->setToolTip(T("Output.CountTip"));
+	auto *countRow = new QHBoxLayout;
+	countRow->addWidget(label(T("Output.Count"), "bsField"), 1);
+	countRow->addWidget(outputCountSpin);
+	screens->addLayout(countRow);
+	setupOutputsLayout = new QVBoxLayout;
+	setupOutputsLayout->setSpacing(4);
+	screens->addLayout(setupOutputsLayout);
+	column->addWidget(screensTab);
+
+	/* Tab Rekaman */
+	recordingTab = new QWidget;
+	auto *form = new QFormLayout(recordingTab);
+	form->setContentsMargins(0, 0, 0, 0);
+	form->setHorizontalSpacing(8);
+	form->setVerticalSpacing(4);
+	form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+	form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 	guideBox = combo("Settings.Guide");
 	guideBox->setToolTip(T("Settings.GuideTip"));
 	encoderBox = combo("Settings.Encoder");
@@ -355,59 +451,94 @@ void ControlDock::buildUi()
 	folderLabel->setObjectName("bsFolder");
 	folderButton = new QPushButton(T("Settings.Change"));
 	auto *folderRow = new QHBoxLayout;
+	folderRow->setSpacing(6);
 	folderRow->addWidget(folderLabel, 1);
 	folderRow->addWidget(folderButton);
-	form->addRow(label(T("Output.Count"), "bsField"), outputCountSpin);
-	form->addRow(label(T("Settings.Guide"), "bsField"), guideBox);
 	form->addRow(label(T("Settings.Folder"), "bsField"), folderRow);
-	form->addRow(label(T("Settings.Encoder"), "bsField"), encoderBox);
+	form->addRow(label(T("Settings.Guide"), "bsField"), guideBox);
 	form->addRow(label(T("Settings.Quality"), "bsField"), qualityBox);
+	form->addRow(label(T("Settings.Encoder"), "bsField"), encoderBox);
 	form->addRow(label(T("Settings.MinDisk"), "bsField"), diskSpin);
-	settingsPanel->hide();
-	l->addWidget(settingsPanel);
-
+	column->addWidget(recordingTab);
 	column->addStretch(1);
+	return page;
+}
+
+void ControlDock::buildUi()
+{
+	auto *outer = new QVBoxLayout(this);
+	outer->setContentsMargins(0, 0, 0, 0);
+	outer->setSpacing(0);
+
+	/* Scroll hanya jaring pengaman kalau kamera atau output sangat banyak. */
+	scroll = new QScrollArea;
+	scroll->setObjectName("bsScroll");
+	scroll->setWidgetResizable(true);
+	scroll->setFrameShape(QFrame::NoFrame);
+	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	auto *body = new QWidget;
+	body->setObjectName("bsBody");
+	auto *column = new QVBoxLayout(body);
+	column->setContentsMargins(8, 6, 8, 6);
+	column->setSpacing(0);
+	mainPage = buildMainPage();
+	setupPage = buildSetupPage();
+	setupPage->hide();
+	column->addWidget(mainPage);
+	column->addWidget(setupPage);
+	scroll->setWidget(body);
+	outer->addWidget(scroll, 1);
 
 	/* Bilah bawah: selalu terlihat */
-	auto *bar = new QFrame;
+	bar = new QFrame;
 	bar->setObjectName("bsBar");
 	auto *barLayout = new QVBoxLayout(bar);
-	barLayout->setContentsMargins(10, 8, 10, 6);
-	barLayout->setSpacing(5);
+	barLayout->setContentsMargins(8, 6, 8, 6);
+	/* Pesan melayang di atas isi, supaya susunan panel tidak bergeser. */
 	messageLabel = label("", "bsMessage");
+	messageLabel->setParent(scroll);
 	messageLabel->setWordWrap(true);
+	messageLabel->setCursor(Qt::PointingHandCursor);
+	messageLabel->setToolTip(T("Msg.Dismiss"));
+	messageLabel->installEventFilter(this);
 	messageLabel->hide();
-	barLayout->addWidget(messageLabel);
+	auto *actions = new QHBoxLayout;
+	actions->setSpacing(4);
 	recordButton = new QPushButton;
 	recordButton->setObjectName("bsRecordButton");
 	recordButton->setCursor(Qt::PointingHandCursor);
-	barLayout->addWidget(recordButton);
-	auto *foot = new QHBoxLayout;
-	timeLabel = label("", "bsTime");
-	diskLabel = label("", "bsSub");
-	openFolderButton = new QToolButton;
-	openFolderButton->setObjectName("bsLink");
-	openFolderButton->setText(T("Bar.OpenFolder"));
-	openFolderButton->setCursor(Qt::PointingHandCursor);
-	foot->addWidget(timeLabel);
-	foot->addWidget(diskLabel, 1);
-	foot->addWidget(openFolderButton);
-	barLayout->addLayout(foot);
+	recordButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	recordButton->setFocusPolicy(Qt::TabFocus);
+	auto iconButton = [](const QString &tip) {
+		auto *b = new QToolButton;
+		b->setObjectName("bsIcon");
+		b->setIconSize({18, 18});
+		b->setFocusPolicy(Qt::TabFocus);
+		b->setToolTip(tip);
+		b->setAccessibleName(tip);
+		b->setCursor(Qt::PointingHandCursor);
+		return b;
+	};
+	openFolderButton = iconButton(T("Bar.OpenFolder"));
+	settingsButton = iconButton(T("Settings.Title"));
+	settingsButton->setCheckable(true);
+	actions->addWidget(recordButton, 1);
+	actions->addWidget(openFolderButton);
+	actions->addWidget(settingsButton);
+	barLayout->addLayout(actions);
 	outer->addWidget(bar);
+	showSetupTab(0);
+
+	/* Roda mouse di atas kotak pilihan tidak boleh mengganti nilai, apalagi scene yang sedang tayang. */
+	for (QWidget *w : std::initializer_list<QWidget *>{guideBox, encoderBox, qualityBox, diskSpin, outputCountSpin})
+		w->installEventFilter(this);
 
 	/* Interaksi */
 	connect(recordButton, &QPushButton::clicked, this, &ControlDock::toggleRecording);
 	connect(allButton, &QToolButton::clicked, this, [this] {
 		setAll(std::any_of(rows.begin(), rows.end(), [](SourceRow *r) { return !r->check->isChecked(); }));
 	});
-	connect(settingsButton, &QToolButton::toggled, this, [this, scroll](bool on) {
-		settingsPanel->setVisible(on);
-		settingsButton->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
-		if (on)
-			QTimer::singleShot(0, this, [this, scroll] {
-				scroll->verticalScrollBar()->setValue(settingsButton->mapTo(scroll->widget(), QPoint()).y() - 8);
-			});
-	});
+	connect(settingsButton, &QToolButton::clicked, this, [this](bool on) { showSetup(on); });
 	connect(openFolderButton, &QToolButton::clicked, this, [this] {
 		QDir().mkpath(settings.folder);
 		QDesktopServices::openUrl(QUrl::fromLocalFile(settings.folder));
@@ -444,6 +575,99 @@ void ControlDock::buildUi()
 	});
 }
 
+void ControlDock::showSetup(bool on)
+{
+	settingsButton->setChecked(on);
+	showMessage({}, false);
+	mainPage->setVisible(!on);
+	setupPage->setVisible(on);
+	scroll->verticalScrollBar()->setValue(0);
+}
+
+void ControlDock::showSetupTab(int tab)
+{
+	tabScreens->setChecked(tab == 0);
+	tabRecording->setChecked(tab == 1);
+	screensTab->setVisible(tab == 0);
+	recordingTab->setVisible(tab == 1);
+}
+
+bool ControlDock::eventFilter(QObject *o, QEvent *e)
+{
+	if (o == messageLabel) {
+		if (e->type() == QEvent::MouseButtonRelease)
+			messageLabel->hide();
+		return false;
+	}
+	if (e->type() == QEvent::Wheel) {
+		e->ignore(); /* teruskan ke area scroll */
+		return true;
+	}
+	return QWidget::eventFilter(o, e);
+}
+
+void ControlDock::resizeEvent(QResizeEvent *e)
+{
+	QWidget::resizeEvent(e);
+	if (scroll)
+		relayout();
+}
+
+/* Sesuaikan susunan dengan lebar dock. */
+void ControlDock::relayout()
+{
+	const bool wide = width() >= WIDE_DOCK;
+	split->setDirection(wide ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
+	split->setSpacing(wide ? 16 : 9);
+	const int area = (wide ? (width() - 16) / 2 : width()) - 16;
+	const int count = rowOrder.size();
+	int columns = std::clamp(area / SOURCE_WIDTH, 1, 4);
+	if (count) {
+		/* Belum muat ke bawah? Rapatkan kameranya selama namanya masih terbaca.
+		 * Dihitung sendiri, karena ukuran anak belum diperbarui saat resizeEvent. */
+		const int head = allButton->sizeHint().height();
+		int room = height() - bar->sizeHint().height() - 12 - head;
+		if (!wide && !outputRows.isEmpty())
+			room -= 9 + head + outputRows.size() * (outputRows.first()->sizeHint().height() + ROW_GAP);
+		const int each = rowOrder.first()->sizeHint().height() + ROW_GAP;
+		auto lines = [count](int n) { return (count + n - 1) / n; };
+		for (int n = columns + 1; n <= 4 && area / n >= SOURCE_TIGHT && lines(columns) * each > room; n++) {
+			if (lines(n) < lines(columns))
+				columns = n;
+		}
+	}
+	if (columns != sourceColumns || rowsLayout->count() != count) {
+		sourceColumns = columns;
+		placeSources();
+	}
+	placeMessage();
+	const bool small = width() < COMPACT_DOCK;
+	if (small != compact) {
+		compact = small;
+		syncState();
+	}
+}
+
+void ControlDock::placeMessage()
+{
+	const int w = scroll->width() - 12;
+	messageLabel->setFixedWidth(std::max(60, w));
+	const int tall = messageLabel->heightForWidth(messageLabel->width());
+	messageLabel->resize(messageLabel->width(), tall);
+	messageLabel->move(6, std::max(0, scroll->height() - tall - 5));
+	messageLabel->raise();
+}
+
+void ControlDock::placeSources()
+{
+	for (SourceRow *row : rowOrder)
+		rowsLayout->removeWidget(row);
+	for (int i = 0; i < rowOrder.size(); i++)
+		rowsLayout->addWidget(rowOrder[i], i / sourceColumns, i % sourceColumns);
+	for (int c = 0; c < 4; c++)
+		rowsLayout->setColumnStretch(c, c < sourceColumns ? 1 : 0);
+}
+
 void ControlDock::applyStyle()
 {
 	/* Warna netral diturunkan dari tema OBS, jadi cocok di tema gelap maupun terang. */
@@ -454,54 +678,63 @@ void ControlDock::applyStyle()
 	const QString amber = dark ? "#F5B94A" : "#8F5A00";
 	QString qss = R"(
 #bsScroll, #bsBody { background: transparent; }
-#bsCard { background: rgba(INK,0.045); border: 1px solid rgba(INK,0.09); border-radius: 10px; }
+#ElQurraStudio QComboBox, #ElQurraStudio QSpinBox, #ElQurraStudio QLineEdit {
+	min-height: 19px; padding: 3px 6px; margin: 0; }
 #bsBar { background: rgba(INK,0.045); border: none; border-top: 1px solid rgba(INK,0.09); }
 #bsTitle { font-weight: 600; background: transparent; }
-#bsName { font-weight: 600; background: transparent; border: none; border-bottom: 1px solid transparent;
-	padding: 2px 0; color: INKCOLOR; }
-#bsName:hover { border-bottom: 1px solid rgba(INK,0.25); }
-#bsName:focus { border-bottom: 1px solid TEAL; }
 #bsField, #bsSub { color: rgba(INK,0.62); background: transparent; }
-#bsSub { font-size: 8pt; }
+#bsSub, #bsLive { font-size: 8pt; }
+#bsSub[low="true"] { color: AMBER; }
+#bsLive { color: TEAL; font-weight: 600; background: transparent; }
 #bsFolder { background: transparent; }
-#bsTime { font-weight: 600; color: RED; background: transparent; }
-#bsRow { background: rgba(INK,0.035); border: 1px solid rgba(INK,0.07); border-radius: 8px; }
-#bsRow:hover { background: rgba(INK,0.075); }
+#bsRow { background: rgba(INK,0.04); border: 1px solid rgba(INK,0.08); border-radius: 6px; }
+#bsRow:hover { background: rgba(INK,0.08); }
 #bsRow[picked="true"] { border: 1px solid TEAL; }
-#bsRow QCheckBox { background: transparent; }
+#bsRow[failed="true"] { border: 1px solid #D13438; }
+#bsRow QCheckBox { background: transparent; spacing: 0; padding: 0; margin: 0; }
 #bsRowName { background: transparent; }
-#bsPill { font-size: 8pt; font-weight: 600; padding: 2px 8px; border-radius: 8px;
-	color: rgba(INK,0.7); background: rgba(INK,0.1); }
-#bsPill[state="recording"] { color: #FFFFFF; background: #D13438; }
-#bsPill[state="saving"] { color: AMBER; background: rgba(INK,0.1); }
-#bsPill[state="error"] { color: RED; background: rgba(209,52,56,0.18); }
-#bsPill[state="live"] { color: TEAL; background: rgba(INK,0.1); }
-#bsMessage { padding: 7px 10px; border-radius: 8px; background: rgba(INK,0.07); }
-#bsMessage[error="true"] { color: RED; background: rgba(209,52,56,0.16); }
-#bsLink { border: none; background: transparent; color: TEAL; padding: 2px 4px; }
+#bsOutput { background: transparent; border: none; border-left: 3px solid rgba(INK,0.15); }
+#bsOutput[live="true"] { border-left: 3px solid TEAL; }
+#bsOutput[live="true"] #bsRowName { color: TEAL; font-weight: 600; }
+#bsMark { font-size: 8pt; font-weight: 700; background: transparent; }
+#bsMark[state="recording"], #bsMark[state="error"] { color: RED; }
+#bsMark[state="warn"] { color: AMBER; }
+#bsMessage { padding: 6px 9px; border-radius: 6px; font-size: 8pt; background: NOTE; border: 1px solid rgba(INK,0.2); }
+#bsMessage[error="true"] { background: PROBLEM; border-color: #D13438; }
+#bsLink { border: none; background: transparent; color: TEAL; padding: 1px 2px; }
 #bsLink:hover { text-decoration: underline; }
 #bsLink:disabled { color: rgba(INK,0.35); }
-#bsFold { border: none; background: transparent; font-weight: 600; padding: 0; }
+#bsTab { border: none; background: transparent; color: rgba(INK,0.62); padding: 3px 9px; border-radius: 6px; }
+#bsTab:hover { background: rgba(INK,0.07); }
+#bsTab:checked { background: rgba(INK,0.12); color: INKCOLOR; font-weight: 600; }
+#bsIcon { border: 1px solid transparent; background: rgba(INK,0.07); border-radius: 7px; padding: 5px; }
+#bsIcon:hover { background: rgba(INK,0.14); }
+#bsIcon:checked { border-color: TEAL; }
 #bsDisplayButton { border: 1px solid TEAL; color: TEAL; background: transparent;
-	border-radius: 7px; padding: 4px 12px; font-weight: 600; }
+	border-radius: 6px; padding: 2px 8px; min-height: 0; font-weight: 600; }
 #bsDisplayButton:hover { background: rgba(INK,0.07); }
 #bsDisplayButton[live="true"] { color: DARKINK; background: TEAL; }
 #bsDisplayButton:disabled { color: rgba(INK,0.35); border-color: rgba(INK,0.15); }
 #bsRecordButton { border: 2px solid transparent; color: #FFFFFF; background: #D13438;
-	border-radius: 9px; padding: 7px; font-weight: 700; font-size: 11pt; }
+	border-radius: 7px; padding: 4px; min-height: 0; font-weight: 700; font-size: 10pt; }
 #bsRecordButton:hover { background: #B82A2F; }
 #bsRecordButton[rec="true"] { color: RED; background: transparent; border-color: #D13438; }
 #bsRecordButton[rec="true"]:hover { background: rgba(209,52,56,0.16); }
-#bsRecordButton:disabled { color: rgba(INK,0.35); background: rgba(INK,0.08); border-color: transparent; }
-#bsDisplayButton:focus, #bsRecordButton:focus { border-color: rgba(INK,0.75); }
+#bsRecordButton:disabled, #bsRecordButton[busy="true"] { color: rgba(INK,0.35); background: rgba(INK,0.08); border-color: transparent; }
+#bsDisplayButton:focus, #bsRecordButton:focus, #bsIcon:focus { border-color: rgba(INK,0.75); }
 )";
-	qss.replace("DARKINK", dark ? "#06281F" : "#FFFFFF")
+	qss.replace("NOTE", dark ? "#3B3F4C" : "#EEF0F4")
+		.replace("PROBLEM", dark ? "#5A2A2E" : "#FBE0E0")
+		.replace("DARKINK", dark ? "#06281F" : "#FFFFFF")
 		.replace("INKCOLOR", dark ? "#FFFFFF" : "#000000")
 		.replace("INK", ink)
 		.replace("TEAL", teal)
 		.replace("RED", red)
 		.replace("AMBER", amber);
 	setStyleSheet(qss);
+	const QColor icon = dark ? QColor(255, 255, 255, 200) : QColor(0, 0, 0, 190);
+	openFolderButton->setIcon(barIcon(false, icon));
+	settingsButton->setIcon(barIcon(true, icon));
 }
 
 /* ---- data ---- */
@@ -585,12 +818,12 @@ QString ControlDock::fillScreens(QComboBox *box, const QString &wanted)
 		if (model.startsWith("\\\\"))
 			model = T("Display.Screen");
 		const QSize px = s->size() * s->devicePixelRatio();
-		box->addItem(QString("%1 %2 (%3×%4)%5")
+		box->addItem(QString("%1 %2%3 (%4×%5)")
 				     .arg(model)
 				     .arg(i + 1)
+				     .arg(primary ? " · " + T("Display.Primary") : QString())
 				     .arg(px.width())
-				     .arg(px.height())
-				     .arg(primary ? " · " + T("Display.Primary") : QString()),
+				     .arg(px.height()),
 			     s->name());
 		if (!primary && !haveExternal) {
 			fallback = i;
@@ -633,7 +866,7 @@ QScreen *ControlDock::screenByName(const QString &name)
 
 namespace {
 struct Found {
-	QString uuid, name, detail;
+	QString uuid, name;
 	int rank;
 };
 }
@@ -664,7 +897,7 @@ void ControlDock::refreshSources()
 			    (obs_source_get_output_flags(s) & OBS_SOURCE_VIDEO))
 				static_cast<std::vector<Found> *>(param)->push_back(
 					{QString::fromUtf8(obs_source_get_uuid(s)),
-					 QString::fromUtf8(obs_source_get_name(s)), describe(s),
+					 QString::fromUtf8(obs_source_get_name(s)),
 					 sourceRank(QString::fromUtf8(obs_source_get_unversioned_id(s)))});
 			return true;
 		},
@@ -673,8 +906,22 @@ void ControlDock::refreshSources()
 		return a.rank != b.rank ? a.rank < b.rank : a.name.localeAwareCompare(b.name) < 0;
 	});
 
+	/* "Kamera Depan" dan "Kamera Jamaah" sama-sama jadi "Kamera …" kalau dipotong biasa.
+	 * Kata depan yang dipakai lebih dari satu source disingkat: "K. Depan". */
+	QMap<QString, int> firstWords;
+	for (const Found &f : found)
+		firstWords[f.name.section(' ', 0, 0)]++;
+	auto briefName = [&firstWords](const QString &name) {
+		const QString first = name.section(' ', 0, 0), rest = name.section(' ', 1).trimmed();
+		return first.size() < 3 || rest.isEmpty() || firstWords[first] < 2 ? QString()
+										 : first.left(1) + ". " + rest;
+	};
+
 	QMap<QString, SourceRow *> old;
 	old.swap(rows);
+	for (SourceRow *row : rowOrder)
+		rowsLayout->removeWidget(row);
+	rowOrder.clear();
 	for (size_t i = 0; i < found.size(); i++) {
 		const Found &f = found[i];
 		SourceRow *row = old.take(f.uuid);
@@ -688,10 +935,9 @@ void ControlDock::refreshSources()
 					changedSetting();
 			});
 		}
-		row->setSource(f.name, f.detail);
+		row->setName(f.name, briefName(f.name));
 		row->check->setChecked(settings.isoSources.contains(f.uuid));
-		rowsLayout->removeWidget(row);
-		rowsLayout->insertWidget((int)i, row);
+		rowOrder << row;
 		rows.insert(f.uuid, row);
 	}
 	for (SourceRow *gone : old) {
@@ -700,6 +946,7 @@ void ControlDock::refreshSources()
 	}
 	emptyLabel->setVisible(rows.isEmpty());
 	allButton->setVisible(!rows.isEmpty());
+	relayout();
 }
 
 void ControlDock::refreshGuides()
@@ -757,6 +1004,9 @@ void ControlDock::addOutputRow()
 	auto *row = new OutputRow;
 	outputRows << row;
 	outputsLayout->addWidget(row);
+	setupOutputsLayout->addWidget(row->setup);
+	row->sceneBox->installEventFilter(this);
+	row->screenBox->installEventFilter(this);
 	connect(row->toggle, &QPushButton::clicked, this, [this, row] { toggleOutput(row); });
 	connect(row->nameEdit, &QLineEdit::editingFinished, this, [this, row] {
 		if (row->nameEdit->text().trimmed().isEmpty())
@@ -787,6 +1037,9 @@ void ControlDock::applyOutputs(const QList<OutputCfg> &cfg)
 			router.close(row->shownOn);
 		row->shownOn.clear();
 		outputsLayout->removeWidget(row);
+		setupOutputsLayout->removeWidget(row->setup);
+		row->setup->hide();
+		row->setup->deleteLater();
 		row->hide();
 		row->deleteLater();
 	}
@@ -887,6 +1140,9 @@ void ControlDock::changedSetting()
 
 void ControlDock::toggleRecording()
 {
+	/* Kunci sebentar setelah mulai, supaya klik dua kali tidak langsung menghentikan rekaman. */
+	if (recorder.active() && (recorder.stopping() || recorder.elapsedMs() < STOP_LOCK_MS))
+		return;
 	showMessage({}, false);
 	if (recorder.active()) {
 		blog(LOG_INFO, "[el-qurra-studio] Stop All pressed");
@@ -895,17 +1151,14 @@ void ControlDock::toggleRecording()
 	}
 	Settings run = settings;
 	run.isoSources.clear();
-	for (int i = 0; i < rowsLayout->count(); i++) {
-		auto *row = qobject_cast<SourceRow *>(rowsLayout->itemAt(i)->widget());
-		if (row && row->check->isChecked())
+	for (SourceRow *row : rowOrder) {
+		if (row->check->isChecked())
 			run.isoSources << row->uuid;
 	}
 	QString error;
-	const bool started = recorder.start(run, error);
+	recorder.start(run, error);
 	if (!error.isEmpty())
 		showMessage(error, true);
-	if (started)
-		QTimer::singleShot(STOP_LOCK_MS + 50, this, &ControlDock::syncState);
 }
 
 void ControlDock::setAll(bool on)
@@ -922,9 +1175,10 @@ void ControlDock::showMessage(const QString &text, bool isError)
 	messageLabel->setText(text);
 	setProp(messageLabel, "error", isError);
 	messageLabel->setVisible(!text.isEmpty());
+	placeMessage();
 	/* Kabar baik hilang sendiri; masalah tetap terlihat sampai ada tindakan berikutnya. */
 	if (!isError && !text.isEmpty())
-		QTimer::singleShot(8000, this, [this, text] {
+		QTimer::singleShot(5000, this, [this, text] {
 			if (messageLabel->text() == text)
 				messageLabel->hide();
 		});
@@ -937,32 +1191,43 @@ void ControlDock::syncState()
 	if (closed)
 		return;
 
+	int liveCount = 0;
 	/* Output yang jendelanya sudah tertutup (Esc, layar dicabut) dianggap mati. */
 	for (OutputRow *row : outputRows) {
 		if (!row->shownOn.isEmpty() && !router.isOpen(row->shownOn))
 			row->shownOn.clear();
 		const bool live = !row->shownOn.isEmpty();
-		row->toggle->setText(live ? T("Display.Stop") : T("Display.Start"));
+		liveCount += live;
+		row->nameLabel->setText(row->nameEdit->text());
+		row->setToolTip(row->nameEdit->text() + "\n" + row->screenBox->currentText());
+		row->toggle->setText(compact ? (live ? "■" : "▶") : live ? T("Display.Stop") : T("Display.Start"));
+		row->toggle->setToolTip(live ? T("Display.Stop") : T("Display.Start"));
+		row->toggle->setAccessibleName(row->toggle->toolTip() + " " + row->nameEdit->text());
+		/* Lebar tombol tetap sama saat tulisannya berganti, jadi baris tidak bergeser. */
+		const QFontMetrics fm(row->toggle->font());
+		row->toggle->setFixedWidth(compact ? 30
+						   : std::max(fm.horizontalAdvance(T("Display.Start")),
+							      fm.horizontalAdvance(T("Display.Stop"))) + 24);
+		setProp(row, "live", live);
 		row->toggle->setEnabled(live || (row->sceneBox->count() && row->screenBox->count()));
 		setProp(row->toggle, "live", live);
 	}
+
+	liveLabel->setText(liveCount ? "● " + T("Output.LiveCount").arg(liveCount) : QString());
 
 	const bool rec = recorder.active();
 	const int picked = (int)std::count_if(rows.begin(), rows.end(),
 					      [](SourceRow *r) { return r->check->isChecked(); });
 
-	countLabel->setText(picked ? T("Iso.Picked").arg(picked) : QString());
 	allButton->setText(picked == rows.size() ? T("Iso.None") : T("Iso.All"));
 	allButton->setEnabled(!rec);
 
-	recordButton->setText(recorder.stopping() ? T("Bar.Saving")
-			      : rec               ? T("Bar.Stop")
-			      : picked            ? T("Bar.Record").arg(picked)
-						  : T("Bar.PickFirst"));
-	/* Kunci sebentar setelah mulai, supaya klik dua kali tidak langsung menghentikan rekaman. */
-	const bool justStarted = rec && recorder.elapsedMs() < STOP_LOCK_MS;
-	recordButton->setEnabled(!recorder.stopping() && !justStarted && (rec || picked));
-	setProp(recordButton, "rec", rec);
+	recordButton->setText(recordText());
+	/* Selama merekam atau menyimpan tombol tidak dimatikan: kalau dimatikan, fokus keyboard
+	 * lompat ke tombol sebelah. Klik yang tidak berlaku diabaikan di toggleRecording. */
+	recordButton->setEnabled(rec || picked);
+	setProp(recordButton, "rec", rec && !recorder.stopping());
+	setProp(recordButton, "busy", recorder.stopping());
 
 	for (QWidget *w : std::initializer_list<QWidget *>{guideBox, encoderBox, qualityBox, folderButton, diskSpin})
 		w->setEnabled(!rec);
@@ -970,6 +1235,22 @@ void ControlDock::syncState()
 	folderLabel->setText(QDir::toNativeSeparators(settings.folder));
 	folderLabel->setToolTip(folderLabel->text());
 	tick();
+}
+
+QString ControlDock::recordText() const
+{
+	if (recorder.stopping())
+		return T("Bar.Saving");
+	if (recorder.active()) {
+		const qint64 sec = recorder.elapsedMs() / 1000;
+		return QString("%1 · %2:%3:%4")
+			.arg(T("Bar.Stop"))
+			.arg(sec / 3600, 2, 10, QChar('0'))
+			.arg(sec / 60 % 60, 2, 10, QChar('0'))
+			.arg(sec % 60, 2, 10, QChar('0'));
+	}
+	const auto picked = std::count_if(rows.begin(), rows.end(), [](SourceRow *r) { return r->check->isChecked(); });
+	return picked ? T("Bar.Record").arg(picked) : T("Bar.PickFirst");
 }
 
 /* Beri tahu kalau PC kewalahan: >10% frame hilang selama 3 detik berturut-turut. */
@@ -993,19 +1274,24 @@ void ControlDock::tick()
 	if (closed || !isVisible())
 		return;
 	const bool rec = recorder.active();
+	quint64 written = 0;
 	for (SourceRow *row : rows) {
 		OBSSourceAutoRelease s = obs_get_source_by_uuid(row->uuid.toUtf8().constData());
+		const IsoInfo info = recorder.info(row->uuid);
+		written += info.bytes;
 		row->setLocked(rec);
-		row->setInfo(recorder.info(row->uuid), s ? describe(s) : QString());
+		row->setInfo(info, s ? describe(s) : QString(),
+			     s && obs_source_get_width(s) && obs_source_get_height(s));
 	}
-	const qint64 sec = recorder.elapsedMs() / 1000;
-	timeLabel->setVisible(rec);
-	timeLabel->setText(QString("%1:%2:%3")
-				   .arg(sec / 3600, 2, 10, QChar('0'))
-				   .arg(sec / 60 % 60, 2, 10, QChar('0'))
-				   .arg(sec % 60, 2, 10, QChar('0')));
+	recordButton->setText(recordText());
 	const qint64 free = IsoRecorder::freeBytes(settings.folder);
-	diskLabel->setText(free < 0 ? QString() : T("Bar.Free").arg(prettySize(free)));
+	QString disk = free < 0 ? QString() : compact ? prettySize(free) : T("Bar.Free").arg(prettySize(free));
+	if (rec)
+		disk = prettySize((qint64)written) + (disk.isEmpty() ? QString() : " · " + disk);
+	diskLabel->setText(disk);
+	diskLabel->setToolTip(QDir::toNativeSeparators(settings.folder));
+	/* Peringatkan sebelum tombol rekam ditekan, bukan sesudah ditolak. */
+	setProp(diskLabel, "low", free >= 0 && free < (qint64)settings.minFreeGB * 1024 * 1024 * 1024);
 }
 
 /* ---- OBS ---- */

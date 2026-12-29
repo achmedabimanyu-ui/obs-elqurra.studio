@@ -42,6 +42,9 @@ bool obs_module_load(void)
 		blog(LOG_ERROR, "[el-qurra-studio] could not add the dock");
 		return false;
 	}
+	/* Isi panel dibuat setelah dock terpasang. Memasang dock yang sudah penuh membuat Qt
+	 * menghitung ulang gaya semua isinya, dan itu menambah beberapa detik saat OBS dibuka. */
+	dock->init();
 	obs_frontend_add_event_callback(onEvent, nullptr);
 	obs_frontend_add_save_callback(onSave, nullptr);
 	blog(LOG_INFO, "[el-qurra-studio] version %s loaded", BIBUL_VERSION);

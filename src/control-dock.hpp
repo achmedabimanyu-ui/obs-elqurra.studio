@@ -6,10 +6,12 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFrame>
+#include <QGridLayout>
 #include <QLabel>
 #include <QList>
 #include <QMap>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSpinBox>
 #include <QTimer>
 #include <QToolButton>
@@ -20,18 +22,19 @@ class ElideLabel : public QLabel {
 public:
 	using QLabel::QLabel;
 	QSize minimumSizeHint() const override { return {40, QLabel::minimumSizeHint().height()}; }
+	QString brief; /* dipakai kalau teks lengkap tidak muat */
 
 protected:
 	void paintEvent(QPaintEvent *) override;
 };
 
-/* Satu baris source: centang, nama, keterangan, status. */
+/* Satu kamera: centang, nama, tanda status. Rincian ada di tooltip. */
 class SourceRow : public QFrame {
 	Q_OBJECT
 public:
 	SourceRow(const QString &uuid, QWidget *parent = nullptr);
-	void setSource(const QString &name, const QString &detail);
-	void setInfo(const IsoInfo &info, const QString &detail);
+	void setName(const QString &name, const QString &brief);
+	void setInfo(const IsoInfo &info, const QString &detail, bool hasPicture);
 	void setLocked(bool locked);
 
 	const QString uuid;
@@ -45,8 +48,7 @@ protected:
 
 private:
 	ElideLabel *name;
-	ElideLabel *sub;
-	QLabel *pill;
+	QLabel *mark;
 	bool locked = false;
 };
 
@@ -57,12 +59,25 @@ class ControlDock : public QWidget {
 public:
 	explicit ControlDock(QWidget *parent = nullptr);
 	~ControlDock() override;
+	void init(); /* panggil setelah dock terpasang di OBS */
 
 	void frontendEvent(enum obs_frontend_event event);
 	void saveLoad(obs_data_t *data, bool saving);
 
+protected:
+	void resizeEvent(QResizeEvent *e) override;
+	bool eventFilter(QObject *o, QEvent *e) override;
+
 private:
 	void buildUi();
+	QWidget *buildMainPage();
+	QWidget *buildSetupPage();
+	void showSetup(bool on);
+	void showSetupTab(int tab);
+	void relayout();
+	void placeMessage();
+	void placeSources();
+	QString recordText() const;
 	void applyStyle();
 	void shutdown();
 	void showOnStart();
@@ -112,11 +127,18 @@ private:
 	QComboBox *guideBox, *encoderBox, *qualityBox;
 	QSpinBox *diskSpin, *outputCountSpin;
 	QPushButton *recordButton, *folderButton;
-	QLabel *countLabel, *emptyLabel, *messageLabel, *diskLabel, *timeLabel;
-	ElideLabel *folderLabel;
-	QToolButton *allButton, *settingsButton, *openFolderButton;
-	QWidget *settingsPanel;
-	QVBoxLayout *rowsLayout, *outputsLayout;
+	QLabel *emptyLabel, *messageLabel, *liveLabel;
+	ElideLabel *folderLabel, *diskLabel;
+	QToolButton *allButton, *settingsButton, *openFolderButton, *tabScreens, *tabRecording;
+	QScrollArea *scroll = nullptr; /* ada setelah init() */
+	QFrame *bar;
+	QWidget *mainPage, *setupPage, *screensTab, *recordingTab;
+	QBoxLayout *split; /* kamera dan output: bertumpuk, atau berdampingan kalau dock lebar */
+	QGridLayout *rowsLayout;
+	QVBoxLayout *outputsLayout, *setupOutputsLayout;
 	QMap<QString, SourceRow *> rows;
+	QList<SourceRow *> rowOrder; /* urutan tampil */
+	int sourceColumns = 2;
+	bool compact = false; /* dock sangat sempit: tombol output cukup ikon */
 	QList<OutputRow *> outputRows;
 };

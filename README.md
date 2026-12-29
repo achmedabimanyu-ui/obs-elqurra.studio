@@ -1,13 +1,13 @@
 # El Qurra Studio
 
-Plugin OBS Studio untuk Windows, versi 1.2.0. Isinya dua hal: beberapa output layar, masing-masing dengan scene dan layar sendiri, dan rekaman tiap kamera ke file terpisah. Diuji di OBS 30.2.3.
+Plugin OBS Studio untuk Windows, versi 1.3.0. Isinya dua hal: beberapa output layar, masing-masing dengan scene dan layar sendiri, dan rekaman tiap kamera ke file terpisah. Diuji di OBS 30.2.3.
 
 ![Panel El Qurra Studio di sisi kanan OBS](docs/obs.png)
 
 ## Pasang
 
 1. Tutup OBS.
-2. Ekstrak `El-Qurra-Studio-1.2.0.zip`, lalu klik dua kali `Pasang.cmd`. Tidak perlu admin.
+2. Ekstrak `El-Qurra-Studio-1.3.0.zip`, lalu klik dua kali `Pasang.cmd`. Tidak perlu admin.
 3. Buka OBS. Panel **El Qurra Studio** muncul di sisi kanan setiap kali OBS dibuka. Kalau kamu menutupnya, dia akan muncul lagi saat OBS dibuka berikutnya.
 
 Pemasangan otomatis menghapus versi 1.0 (Bibul Studio), supaya tidak ada dua panel.
@@ -16,14 +16,22 @@ Untuk mencopot, jalankan `Copot.cmd`. Hasil rekaman tidak ikut terhapus.
 
 Bahasa panel mengikuti bahasa OBS (Indonesia atau Inggris).
 
+## Panel
+
+<img src="docs/panel.png" width="380" alt="Halaman utama: kamera, layar, dan tombol rekam">
+
+Halaman utama hanya berisi yang dipakai saat acara: kamera, layar, dan tombol rekam. Hal yang cukup diatur sekali ada di balik ikon gerigi.
+
+Panel menyesuaikan ukuran. Kalau sempit, nama kamera disingkat dan tombol layar jadi ikon. Kalau dipasang melebar di bawah OBS, kamera dan layar tampil berdampingan. Arahkan mouse ke kamera atau layar untuk melihat rinciannya.
+
 ## Output layar
 
-Jumlah output diatur di **Pengaturan > Jumlah output**, dari 1 sampai 6. Bawaannya tiga: **Proyektor**, **Cadangan**, dan **Cadangan 2**.
+Klik ikon gerigi, lalu tab **Layar**. Jumlah output bisa 1 sampai 6. Bawaannya tiga: **Proyektor**, **Cadangan**, dan **Cadangan 2**.
 
-<img src="docs/output.png" width="380" alt="Tiga output layar, masing-masing dengan nama, scene, dan layar sendiri">
+<img src="docs/pengaturan-layar.png" width="380" alt="Tab Layar: jumlah output, nama, dan layar tujuan">
 
-- Nama output bisa diganti: klik namanya, ketik, lalu pindah kursor. Nama kosong kembali ke nama bawaan.
-- Tiap output punya scene dan layar sendiri. Tekan **Tampilkan** untuk memulai. Scene bisa diganti saat output sedang tampil.
+- Di tab itu, ganti nama output dan pilih layar tujuannya. Nama kosong kembali ke nama bawaan.
+- Di halaman utama, pilih scene lalu tekan **Tampilkan**. Scene bisa diganti saat output sedang tampil.
 - Satu layar hanya bisa dipakai satu output.
 - Tekan Esc atau klik dua kali di layar itu untuk menutupnya.
 - Output hanya mengirim gambar, tanpa suara, dan tidak ikut ke rekaman.
@@ -33,21 +41,25 @@ Jumlah output diatur di **Pengaturan > Jumlah output**, dari 1 sampai 6. Bawaann
 ## Rekaman per kamera
 
 1. Centang kamera yang mau direkam.
-2. Tekan **Rekam Semua**. Tekan **Stop Semua** untuk selesai.
+2. Tekan **Rekam**. Angka di tombol adalah jumlah kamera yang dicentang.
+3. Tekan **Stop** untuk selesai.
 
 <img src="docs/rekaman.png" width="400" alt="Tiga sumber sedang direkam bersamaan">
 
 Tiap kamera menghasilkan satu file `.mkv`, dengan format nama `yyyy-MM-dd_HH-mm-ss_<nama sumber>.mkv`. Semua file mulai di titik waktu yang sama, jadi di editor cukup sejajarkan awal klipnya.
 
-Rekaman tidak bisa dimulai kalau sisa disk kurang dari **Sisa disk minimum**. Saat sedang merekam, rekaman berhenti sendiri kalau sisa disk di bawah 0,5 GB, supaya file tetap aman.
+Rekaman tidak bisa dimulai kalau sisa disk kurang dari **Sisa disk minimum**. Saat sedang merekam, rekaman berhenti sendiri kalau sisa disk di bawah 0,5 GB, supaya file tetap aman. Tulisan sisa disk berubah kuning kalau ruangnya sudah kurang.
 
-## Pengaturan
+Tanda di samping nama kamera: titik merah berarti merekam, titik kuning berarti ada frame terlewat, dan **!** berarti kamera belum mengirim gambar.
 
-<img src="docs/pengaturan.png" width="380" alt="Bagian Pengaturan di panel">
+## Pengaturan rekaman
+
+Klik ikon gerigi, lalu tab **Rekaman**.
+
+<img src="docs/pengaturan-rekaman.png" width="380" alt="Tab Rekaman">
 
 | Pilihan | Artinya |
 |---|---|
-| Jumlah output | Berapa kartu output yang tampil, 1 sampai 6. |
 | Audio panduan | Suara yang masuk ke semua file rekaman. Pilih track mixer OBS, atau satu sumber audio seperti mic. |
 | Simpan di | Folder hasil rekaman. |
 | Encoder | Otomatis: encoder hardware kalau tersedia, x264 kalau tidak. |
