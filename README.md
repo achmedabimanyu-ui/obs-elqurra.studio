@@ -2,6 +2,8 @@
 
 Plugin OBS Studio untuk Windows, versi 1.2.0. Isinya dua hal: beberapa output layar, masing-masing dengan scene dan layar sendiri, dan rekaman tiap kamera ke file terpisah. Diuji di OBS 30.2.3.
 
+![Panel El Qurra Studio di sisi kanan OBS](docs/obs.png)
+
 ## Pasang
 
 1. Tutup OBS.
@@ -16,7 +18,9 @@ Bahasa panel mengikuti bahasa OBS (Indonesia atau Inggris).
 
 ## Output layar
 
-Jumlah output diatur di **Pengaturan > Jumlah output**, dari 1 sampai 6. Baru dibuat: **Proyektor**, **Cadangan**, dan **Cadangan 2**.
+Jumlah output diatur di **Pengaturan > Jumlah output**, dari 1 sampai 6. Bawaannya tiga: **Proyektor**, **Cadangan**, dan **Cadangan 2**.
+
+<img src="docs/output.png" width="380" alt="Tiga output layar, masing-masing dengan nama, scene, dan layar sendiri">
 
 - Nama output bisa diganti: klik namanya, ketik, lalu pindah kursor. Nama kosong kembali ke nama bawaan.
 - Tiap output punya scene dan layar sendiri. Tekan **Tampilkan** untuk memulai. Scene bisa diganti saat output sedang tampil.
@@ -31,29 +35,26 @@ Jumlah output diatur di **Pengaturan > Jumlah output**, dari 1 sampai 6. Baru di
 1. Centang kamera yang mau direkam.
 2. Tekan **Rekam Semua**. Tekan **Stop Semua** untuk selesai.
 
+<img src="docs/rekaman.png" width="400" alt="Tiga sumber sedang direkam bersamaan">
+
 Tiap kamera menghasilkan satu file `.mkv`, dengan format nama `yyyy-MM-dd_HH-mm-ss_<nama sumber>.mkv`. Semua file mulai di titik waktu yang sama, jadi di editor cukup sejajarkan awal klipnya.
 
-Kalau ruang disk tersisa lebih kecil dari **Sisa disk minimum**, rekaman dihentikan supaya file tetap aman.
+Rekaman tidak bisa dimulai kalau sisa disk kurang dari **Sisa disk minimum**. Saat sedang merekam, rekaman berhenti sendiri kalau sisa disk di bawah 0,5 GB, supaya file tetap aman.
 
 ## Pengaturan
+
+<img src="docs/pengaturan.png" width="380" alt="Bagian Pengaturan di panel">
 
 | Pilihan | Artinya |
 |---|---|
 | Jumlah output | Berapa kartu output yang tampil, 1 sampai 6. |
-| Audio panduan | Suara yang masuk ke semua file rekaman. Pilih track mixer OBS. |
+| Audio panduan | Suara yang masuk ke semua file rekaman. Pilih track mixer OBS, atau satu sumber audio seperti mic. |
 | Simpan di | Folder hasil rekaman. |
 | Encoder | Otomatis: encoder hardware kalau tersedia, x264 kalau tidak. |
 | Kualitas | Seimbang, file lebih kecil, atau kualitas tinggi. |
-| Sisa disk minimum | Batas ruang disk. Rekaman berhenti di bawah batas ini. |
+| Sisa disk minimum | Rekaman tidak akan mulai kalau sisa disk kurang dari ini. |
 
 Panel memberi peringatan kalau PC kewalahan dan banyak frame hilang. Kalau itu terjadi, kurangi jumlah kamera, atau turunkan resolusi atau FPS.
-
-## Build dari source
-
-Butuh Visual Studio (MSVC), Windows SDK, Qt 6, source OBS Studio, CMake, dan Ninja.
-
-- `build.ps1` membangun plugin ke folder `build`.
-- `package.ps1` membuat folder `release` dan file zip.
 
 ## Lisensi
 
