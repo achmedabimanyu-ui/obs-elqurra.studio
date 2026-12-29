@@ -56,6 +56,37 @@ Rekaman tidak bisa dimulai kalau sisa disk kurang dari **Sisa disk minimum**. Sa
 
 Panel memberi peringatan kalau PC kewalahan dan banyak frame hilang. Kalau itu terjadi, kurangi jumlah kamera, atau turunkan resolusi atau FPS.
 
+## Build dari source
+
+Siapkan satu folder berisi alat-alat ini, dengan nama subfolder persis seperti di tabel:
+
+| Subfolder | Isi |
+|---|---|
+| `msvc` | MSVC x64 (`VC\Tools\MSVC\...`) dan Windows SDK (`Windows Kits\10\...`) |
+| `qt6` | Qt 6 untuk MSVC x64, versi yang sama dengan Qt bawaan OBS (6.6.3 untuk OBS 30.2.3) |
+| `obs` | Source code OBS Studio, versi yang sama dengan OBS yang terpasang |
+| `cmake` | CMake (`cmake\bin\cmake.exe`) |
+| `ninja` | `ninja.exe` |
+
+OBS Studio juga harus terpasang, tapi tidak perlu di-build. Lalu jalankan di PowerShell:
+
+```powershell
+.\build.ps1 -Tools "D:\obs-build-tools"
+.\package.ps1
+```
+
+`build.ps1` menghasilkan `build\el-qurra-studio.dll`. `package.ps1` membuat folder `release` dan file zip siap pasang. Kalau OBS tidak ada di `C:\Program Files\obs-studio`, tambahkan `-ObsInstall "<folder OBS>"`.
+
+| File | Isi |
+|---|---|
+| `src/control-dock` | Panel |
+| `src/hdmi-router` | Output layar |
+| `src/iso-recorder` | Rekaman per sumber, encoder, penutupan file |
+| `src/guide-audio` | Audio panduan dan titik mulai bersama |
+| `src/config-manager` | Pengaturan, disimpan di koleksi scene |
+
+`CMakeLists.txt` juga punya jalur Linux, tapi belum pernah dicoba.
+
 ## Lisensi
 
 GPL-2.0, sama dengan OBS Studio. Lihat [LICENSE](LICENSE).
