@@ -2,8 +2,9 @@
 #include <QDir>
 #include <QStandardPaths>
 
-/* Nama kunci tetap "bibul-studio" supaya pengaturan dari versi 1.0 ikut terbaca. */
-static const char *KEY = "bibul-studio";
+static const char *KEY = "el-qurra-studio";
+/* Nama lama. Hanya dibaca, supaya pengaturan yang sudah ada pindah sendiri ke KEY. */
+static const char *OLD_KEY = "bibul-studio";
 
 Settings::Settings()
 {
@@ -63,7 +64,7 @@ void Settings::load(obs_data_t *root)
 	guide = "track:1";
 	talk = TalkCfg();
 
-	OBSDataAutoRelease d = obs_data_get_obj(root, KEY);
+	OBSDataAutoRelease d = obs_data_get_obj(root, obs_data_has_user_value(root, KEY) ? KEY : OLD_KEY);
 	if (!d) {
 		outputs = QList<OutputCfg>(OUTPUT_DEFAULT);
 		return;

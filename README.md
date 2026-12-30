@@ -10,8 +10,6 @@ Plugin OBS Studio untuk Windows, versi 1.5.0. Isinya empat hal: beberapa output 
 2. Ekstrak `El-Qurra-Studio-1.5.0.zip`, lalu klik dua kali `Pasang.cmd`. Tidak perlu admin.
 3. Buka OBS. Panel **El Qurra Studio** muncul di sisi kanan setiap kali OBS dibuka. Kalau kamu menutupnya, dia akan muncul lagi saat OBS dibuka berikutnya.
 
-Pemasangan otomatis menghapus versi 1.0 (Bibul Studio), supaya tidak ada dua panel.
-
 Untuk mencopot, jalankan `Copot.cmd`. Hasil rekaman tidak ikut terhapus.
 
 Bahasa panel mengikuti bahasa OBS (Indonesia atau Inggris).
@@ -144,9 +142,13 @@ OBS Studio juga harus terpasang, tapi tidak perlu di-build. Lalu jalankan di Pow
 | `src/hdmi-router` | Output layar |
 | `src/iso-recorder` | Rekaman per sumber, encoder, penutupan file |
 | `src/guide-audio` | Audio panduan dan titik mulai bersama |
+| `src/studio-window`, `src/knob` | Studio Suara |
+| `src/voice-fx`, `src/voice-filter` | Pengolah suara dan filternya |
+| `src/preset-store` | Preset buatan sendiri |
+| `src/auto-switch`, `src/talk-switch` | Ganti scene otomatis |
 | `src/config-manager` | Pengaturan, disimpan di koleksi scene |
 
-`CMakeLists.txt` juga punya jalur Linux, tapi belum pernah dicoba.
+Baru tersedia untuk Windows. `CMakeLists.txt` juga punya jalur Linux, tapi belum pernah dicoba. Mac belum didukung.
 
 ## Lisensi
 

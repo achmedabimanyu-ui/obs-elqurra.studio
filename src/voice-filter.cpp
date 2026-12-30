@@ -32,9 +32,6 @@ static VoiceParams paramsFrom(obs_data_t *s)
 {
 	const VoicePreset *base = builtinPreset(obs_data_get_string(s, "preset"));
 	VoiceParams p = base ? base->p : VoiceParams();
-	/* Versi 1.4.0 hanya menyimpan pengali gema. */
-	if (obs_data_has_user_value(s, "echo"))
-		p.wet = std::min(100.0f, p.wet * (float)obs_data_get_double(s, "echo") / 100.0f);
 	PresetStore::read(s, p);
 	return p;
 }

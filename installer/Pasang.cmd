@@ -11,8 +11,6 @@ if not errorlevel 1 (
   echo OBS masih terbuka. Tutup OBS dulu, lalu jalankan lagi.
   pause & exit /b 1
 )
-rem Hapus versi lama (Bibul Studio 1.0) supaya tidak muncul dua panel.
-if exist "%ProgramData%\obs-studio\plugins\bibul-studio" rmdir /s /q "%ProgramData%\obs-studio\plugins\bibul-studio"
 "%SystemRoot%\System32\xcopy.exe" "%~dp0el-qurra-studio" "%DEST%\" /e /i /y /q >nul
 if errorlevel 1 (
   echo Gagal menyalin ke %DEST%

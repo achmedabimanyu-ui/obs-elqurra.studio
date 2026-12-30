@@ -17,7 +17,7 @@ add_library(${PROJECT_NAME} MODULE
   src/studio-window.cpp src/studio-window.hpp src/knob.cpp src/knob.hpp
   src/auto-switch.cpp src/auto-switch.hpp src/talk-switch.hpp
   src/config-manager.cpp src/config-manager.hpp)
-target_compile_definitions(${PROJECT_NAME} PRIVATE BIBUL_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(${PROJECT_NAME} PRIVATE PLUGIN_VERSION="${PROJECT_VERSION}")
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
 set_target_properties(${PROJECT_NAME} PROPERTIES PREFIX "")
 

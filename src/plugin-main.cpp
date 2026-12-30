@@ -52,7 +52,7 @@ bool obs_module_load(void)
 	dock->init();
 	obs_frontend_add_event_callback(onEvent, nullptr);
 	obs_frontend_add_save_callback(onSave, nullptr);
-	blog(LOG_INFO, "[el-qurra-studio] version %s loaded", BIBUL_VERSION);
+	blog(LOG_INFO, "[el-qurra-studio] version %s loaded", PLUGIN_VERSION);
 	return true;
 }
 

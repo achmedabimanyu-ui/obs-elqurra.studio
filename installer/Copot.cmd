@@ -8,6 +8,5 @@ if not errorlevel 1 (
   pause & exit /b 1
 )
 if exist "%DEST%\bin\64bit\el-qurra-studio.dll" rmdir /s /q "%DEST%"
-if exist "%ProgramData%\obs-studio\plugins\bibul-studio" rmdir /s /q "%ProgramData%\obs-studio\plugins\bibul-studio"
 echo El Qurra Studio sudah dicopot. Hasil rekaman tidak dihapus.
 pause
