@@ -99,6 +99,7 @@ std::vector<EncoderChoice> IsoRecorder::encoders()
 		{"obs_nvenc_h264_tex", "jim_nvenc", "ffmpeg_nvenc"},
 		{"obs_qsv11_v2", "obs_qsv11"},
 		{"h264_texture_amf"},
+		{"com.apple.videotoolbox.videoencoder.ave.avc", "com.apple.videotoolbox.videoencoder.h264.gva"},
 		{"ffmpeg_vaapi_tex", "ffmpeg_vaapi"},
 		{"obs_x264"},
 	};
@@ -119,7 +120,7 @@ std::vector<EncoderChoice> IsoRecorder::encoders()
 	return out;
 }
 
-static OBSDataAutoRelease encoderSettings(const QString &id, const QString &quality)
+static OBSDataAutoRelease encoderSettings(const QString &id, const QString &quality, const obs_video_info &ovi)
 {
 	const int q = quality == "high" ? 17 : quality == "small" ? 26 : 21;
 	OBSDataAutoRelease s = obs_data_create();
@@ -128,6 +129,17 @@ static OBSDataAutoRelease encoderSettings(const QString &id, const QString &qual
 		obs_data_set_string(s, "rate_control", "CRF");
 		obs_data_set_int(s, "crf", q);
 		obs_data_set_string(s, "preset", "superfast");
+	} else if (id.startsWith("com.apple.")) {
+#ifdef __aarch64__
+		obs_data_set_string(s, "rate_control", "CRF");
+		obs_data_set_int(s, "quality", quality == "high" ? 75 : quality == "small" ? 45 : 60);
+#else
+		/* Mac Intel tidak punya mode kualitas tetap, jadi bitrate dihitung dari ukuran gambar. */
+		const double bits = quality == "high" ? 0.32 : quality == "small" ? 0.1 : 0.19;
+		obs_data_set_string(s, "rate_control", "ABR");
+		obs_data_set_int(s, "bitrate", (long long)(bits * ovi.output_width * ovi.output_height * ovi.fps_num /
+							   std::max(1u, ovi.fps_den) / 1000));
+#endif
 	} else {
 		obs_data_set_string(s, "rate_control", "CQP");
 		for (const char *key : {"cqp", "qp", "qpi", "qpp", "qpb"})
@@ -135,6 +147,7 @@ static OBSDataAutoRelease encoderSettings(const QString &id, const QString &qual
 		if (id == "h264_texture_amf")
 			obs_data_set_string(s, "preset", "speed");
 	}
+	(void)ovi;
 	return s;
 }
 
@@ -217,7 +230,7 @@ bool IsoRecorder::build(Item &item, const Settings &settings, const QString &enc
 		return false;
 	}
 
-	OBSDataAutoRelease vs = encoderSettings(encoderId, settings.quality);
+	OBSDataAutoRelease vs = encoderSettings(encoderId, settings.quality, ovi);
 	item.venc = obs_video_encoder_create(encoderId.toUtf8().constData(), label.constData(), vs, nullptr);
 	OBSDataAutoRelease as = obs_data_create();
 	obs_data_set_int(as, "bitrate", 192);

@@ -1,0 +1,39 @@
+name: Mac
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: El-Qurra-Studio-Mac
+          path: build-mac/*.zip
+          if-no-files-found: error
+  uji:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        obs: ["30.2.3", "33.1.0"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: El-Qurra-Studio-Mac
+          path: paket
+      - run: bash .github/mac/uji.sh ${{ matrix.obs }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hasil-uji-${{ matrix.obs }}
+          path: hasil

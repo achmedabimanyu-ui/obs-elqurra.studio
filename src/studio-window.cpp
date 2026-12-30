@@ -373,7 +373,7 @@ void StudioWindow::applyStyle()
 		.replace("INK", dark ? "255,255,255" : "0,0,0")
 		.replace("TEAL", dark ? "#34D3B4" : "#0B7F6A")
 		.replace("AMBER", dark ? "#F5B94A" : "#8F5A00");
-	setStyleSheet(qss);
+	setStyleSheet(fontSizes(qss));
 	for (QFrame *c : cards) {
 		auto *l = c->findChild<QLabel *>("ssTitle");
 		const QColor tone = l->property("tone").value<QColor>();
@@ -525,7 +525,9 @@ void StudioWindow::showStatus()
 		obs_enum_sources(
 			[](void *p, obs_source_t *src) {
 				auto *l = static_cast<Loop *>(p);
-				if (strcmp(obs_source_get_unversioned_id(src), "wasapi_output_capture") == 0 &&
+				const char *type = obs_source_get_unversioned_id(src);
+				if ((!strcmp(type, "wasapi_output_capture") || !strcmp(type, "coreaudio_output_capture") ||
+				     !strcmp(type, "sck_audio_capture")) &&
 				    !obs_source_muted(src)) {
 					OBSDataAutoRelease d = obs_source_get_settings(src);
 					const char *id = obs_data_get_string(d, "device_id");

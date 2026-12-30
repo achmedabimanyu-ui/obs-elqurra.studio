@@ -844,7 +844,7 @@ void ControlDock::applyStyle()
 		.replace("TEAL", teal)
 		.replace("RED", red)
 		.replace("AMBER", amber);
-	setStyleSheet(qss);
+	setStyleSheet(fontSizes(qss));
 	const QColor icon = dark ? QColor(255, 255, 255, 200) : QColor(0, 0, 0, 190);
 	openFolderButton->setIcon(barIcon(Glyph::Folder, icon));
 	soundButton->setIcon(barIcon(Glyph::Sliders, icon));
@@ -943,7 +943,7 @@ QString ControlDock::fillScreens(QComboBox *box, const QString &wanted)
 				     .arg(primary ? " · " + T("Display.Primary") : QString())
 				     .arg(px.width())
 				     .arg(px.height()),
-			     s->name());
+			     HdmiRouter::screenKey(s));
 		if (!primary && !haveExternal) {
 			fallback = i;
 			haveExternal = true;
@@ -977,7 +977,7 @@ void ControlDock::refreshScreens()
 QScreen *ControlDock::screenByName(const QString &name)
 {
 	for (QScreen *s : QGuiApplication::screens()) {
-		if (s->name() == name)
+		if (HdmiRouter::screenKey(s) == name)
 			return s;
 	}
 	return nullptr;

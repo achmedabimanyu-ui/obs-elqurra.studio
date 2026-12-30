@@ -9,7 +9,9 @@
 #include <QWidget>
 #include <algorithm>
 #include <mutex>
-#ifndef _WIN32
+#if defined(__APPLE__)
+#include "mac-window.hpp"
+#elif !defined(_WIN32)
 #include <obs-nix-platform.h>
 #endif
 
@@ -65,6 +67,8 @@ public:
 		init.zsformat = GS_ZS_NONE;
 #ifdef _WIN32
 		init.window.hwnd = reinterpret_cast<void *>(winId());
+#elif defined(__APPLE__)
+		init.window.view = reinterpret_cast<id>(winId());
 #else
 		init.window.id = winId();
 		init.window.display = obs_get_nix_platform_display();
@@ -132,10 +136,31 @@ private:
 	OBSSource scene;
 };
 
+QString HdmiRouter::screenKey(QScreen *screen)
+{
+	/* Di Mac, dua layar bermerek sama punya nama yang sama. Yang kedua diberi nomor. */
+	static const char *PROP = "elQurraKey";
+	const auto screens = QGuiApplication::screens();
+	for (QScreen *s : screens) {
+		if (s->property(PROP).isValid())
+			continue;
+		QString key = s->name();
+		const auto taken = [&screens](const QString &k) {
+			return std::any_of(screens.begin(), screens.end(),
+					   [&k](QScreen *o) { return o->property(PROP).toString() == k; });
+		};
+		for (int n = 2; taken(key); n++)
+			key = QString("%1 #%2").arg(s->name()).arg(n);
+		s->setProperty(PROP, key);
+	}
+	const QVariant key = screen->property(PROP);
+	return key.isValid() ? key.toString() : screen->name();
+}
+
 HdmiRouter::HdmiRouter(QObject *parent) : QObject(parent)
 {
 	connect(qGuiApp, &QGuiApplication::screenRemoved, this, [this](QScreen *gone) {
-		const QString name = gone->name();
+		const QString name = screenKey(gone);
 		if (isOpen(name)) {
 			close(name);
 			emit screenLost(name);
@@ -159,14 +184,21 @@ bool HdmiRouter::open(QScreen *screen, const QString &sceneUuid)
 	if (!scene || !screen)
 		return false;
 
-	const QString name = screen->name();
+	const QString name = screenKey(screen);
 	if (isOpen(name))
 		return setScene(name, sceneUuid);
 
 	auto *w = new OutputWindow(this, name);
 	w->setScreen(screen);
 	w->setGeometry(screen->geometry());
+#ifdef __APPLE__
+	/* Bukan layar penuh bawaan macOS: itu memindahkan jendela ke Space sendiri dengan animasi,
+	 * dan bisa menghitamkan layar lain. */
+	w->show();
+	coverScreen(w->winId());
+#else
 	w->showFullScreen();
+#endif
 	if (!w->createDisplay()) {
 		delete w;
 		emit changed();
