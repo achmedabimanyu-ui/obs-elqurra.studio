@@ -1,4 +1,19 @@
 * text=auto
 *.cmd text eol=crlf
+*.sh text eol=lf
+*.command text eol=lf
 *.png binary
-*.zip binary
+*.dll binary
+
+# "Download ZIP" hanya berisi folder siap pasang. Kode lengkapnya ada lewat git clone.
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/CMakeLists.txt export-ignore
+/README.md export-ignore
+/build.ps1 export-ignore
+/build-mac.sh export-ignore
+/package.ps1 export-ignore
+/data export-ignore
+/docs export-ignore
+/installer export-ignore
+/src export-ignore

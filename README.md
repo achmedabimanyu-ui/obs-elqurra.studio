@@ -1,18 +1,28 @@
 # El Qurra Studio
 
-Plugin OBS Studio untuk Windows, versi 1.5.0. Isinya empat hal: beberapa output layar, masing-masing dengan scene dan layar sendiri, rekaman tiap kamera ke file terpisah, studio suara untuk podcast dan murottal, dan ganti scene otomatis mengikuti orang yang bicara. Diuji di OBS 30.2.3.
+Plugin OBS Studio untuk kajian, podcast, dan rekaman murottal:
+
+- **Output layar:** kirim scene berbeda ke proyektor, TV, dan layar lain.
+- **Rekaman per kamera:** tiap kamera jadi file sendiri.
+- **Studio Suara:** preset podcast dan murottal, ampli, gema, dan preset buatan sendiri.
+- **Scene otomatis:** scene berganti mengikuti orang yang bicara.
 
 ![Panel El Qurra Studio di sisi kanan OBS](docs/obs.png)
 
 ## Pasang
 
-1. Tutup OBS.
-2. Ekstrak `El-Qurra-Studio-1.5.0.zip`, lalu klik dua kali `Pasang.cmd`. Tidak perlu admin.
-3. Buka OBS. Panel **El Qurra Studio** muncul di sisi kanan setiap kali OBS dibuka. Kalau kamu menutupnya, dia akan muncul lagi saat OBS dibuka berikutnya.
+### **[Unduh El Qurra Studio](https://github.com/achmedabimanyu-ui/obs-bibul/archive/refs/heads/main.zip)**
 
-Untuk mencopot, jalankan `Copot.cmd`. Hasil rekaman tidak ikut terhapus.
+1. Ekstrak file yang diunduh, lalu buka folder `Windows`.
+2. Tutup OBS.
+3. Klik dua kali `Pasang.cmd`. Tidak perlu admin.
+4. Buka OBS. Panel **El Qurra Studio** muncul di sisi kanan setiap kali OBS dibuka.
 
-Bahasa panel mengikuti bahasa OBS (Indonesia atau Inggris).
+Versi 1.6.0, untuk Windows 10 dan 11. Diuji di OBS 30.2.3. Versi Mac sedang disiapkan dan belum bisa diunduh.
+
+- Bahasa panel mengikuti bahasa OBS (Indonesia atau Inggris).
+- Untuk memperbarui, pasang versi baru dengan cara yang sama. Pengaturanmu tetap ada.
+- Untuk mencopot, jalankan `Copot.cmd`. Hasil rekaman tidak ikut terhapus.
 
 ## Panel
 
@@ -117,6 +127,8 @@ Panel memberi peringatan kalau PC kewalahan dan banyak frame hilang. Kalau itu t
 
 ## Build dari source
 
+Ambil kodenya dengan `git clone`. Zip dari tombol **Download ZIP** hanya berisi file siap pasang.
+
 Siapkan satu folder berisi alat-alat ini, dengan nama subfolder persis seperti di tabel:
 
 | Subfolder | Isi |
@@ -134,7 +146,9 @@ OBS Studio juga harus terpasang, tapi tidak perlu di-build. Lalu jalankan di Pow
 .\package.ps1
 ```
 
-`build.ps1` menghasilkan `build\el-qurra-studio.dll`. `package.ps1` membuat folder `release` dan file zip siap pasang. Kalau OBS tidak ada di `C:\Program Files\obs-studio`, tambahkan `-ObsInstall "<folder OBS>"`.
+`build.ps1` menghasilkan `build\el-qurra-studio.dll`. `package.ps1` mengisi folder `Windows` dengan hasilnya. Kalau OBS tidak ada di `C:\Program Files\obs-studio`, tambahkan `-ObsInstall "<folder OBS>"`.
+
+### Isi source
 
 | File | Isi |
 |---|---|
@@ -148,7 +162,7 @@ OBS Studio juga harus terpasang, tapi tidak perlu di-build. Lalu jalankan di Pow
 | `src/auto-switch`, `src/talk-switch` | Ganti scene otomatis |
 | `src/config-manager` | Pengaturan, disimpan di koleksi scene |
 
-Baru tersedia untuk Windows. `CMakeLists.txt` juga punya jalur Linux, tapi belum pernah dicoba. Mac belum didukung.
+`CMakeLists.txt` juga punya jalur Linux, tapi belum pernah dicoba.
 
 ## Lisensi
 

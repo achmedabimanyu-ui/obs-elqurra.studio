@@ -5,6 +5,15 @@
 #include <QDial>
 #include <QLabel>
 
+/* Satu "pt" di Mac lebih kecil daripada di Windows. Ubah ke px supaya ukurannya sama. */
+inline QString fontSizes(QString qss)
+{
+#ifdef __APPLE__
+	qss.replace("font-size: 8pt", "font-size: 11px").replace("font-size: 10pt", "font-size: 13px");
+#endif
+	return qss;
+}
+
 /* Kenop putar. Tarik ke atas atau bawah, tombol panah, atau roda mouse setelah diklik.
  * Klik dua kali mengembalikan ke nilai preset. */
 class Knob : public QDial {

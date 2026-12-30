@@ -21,11 +21,12 @@ public:
 	void closeAll();
 	void shutdown(); /* tutup seketika, dipakai saat OBS keluar */
 	bool isOpen(const QString &screenName) const;
+	static QString screenKey(QScreen *screen); /* nama unik tiap layar */
 
 signals:
 	void changed();
 	void screenLost(const QString &screenName);
 
 private:
-	QMap<QString, QPointer<OutputWindow>> windows; /* QScreen::name() -> jendela */
+	QMap<QString, QPointer<OutputWindow>> windows; /* screenKey() -> jendela */
 };
