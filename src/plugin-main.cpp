@@ -1,4 +1,5 @@
 #include "control-dock.hpp"
+#include "voice-filter.hpp"
 #include <obs-frontend-api.h>
 #include <obs-module.h>
 #include <QMainWindow>
@@ -36,6 +37,10 @@ bool obs_module_load(void)
 	auto *window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
 	if (!window)
 		return false;
+	registerVoiceFilter([](obs_source_t *source) {
+		if (dock)
+			dock->openStudio(source);
+	});
 	dock = new ControlDock(window);
 	if (!obs_frontend_add_dock_by_id("el-qurra-studio", "El Qurra Studio", dock)) {
 		delete dock;

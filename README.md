@@ -1,13 +1,13 @@
 # El Qurra Studio
 
-Plugin OBS Studio untuk Windows, versi 1.3.0. Isinya dua hal: beberapa output layar, masing-masing dengan scene dan layar sendiri, dan rekaman tiap kamera ke file terpisah. Diuji di OBS 30.2.3.
+Plugin OBS Studio untuk Windows, versi 1.5.0. Isinya empat hal: beberapa output layar, masing-masing dengan scene dan layar sendiri, rekaman tiap kamera ke file terpisah, studio suara untuk podcast dan murottal, dan ganti scene otomatis mengikuti orang yang bicara. Diuji di OBS 30.2.3.
 
 ![Panel El Qurra Studio di sisi kanan OBS](docs/obs.png)
 
 ## Pasang
 
 1. Tutup OBS.
-2. Ekstrak `El-Qurra-Studio-1.3.0.zip`, lalu klik dua kali `Pasang.cmd`. Tidak perlu admin.
+2. Ekstrak `El-Qurra-Studio-1.5.0.zip`, lalu klik dua kali `Pasang.cmd`. Tidak perlu admin.
 3. Buka OBS. Panel **El Qurra Studio** muncul di sisi kanan setiap kali OBS dibuka. Kalau kamu menutupnya, dia akan muncul lagi saat OBS dibuka berikutnya.
 
 Pemasangan otomatis menghapus versi 1.0 (Bibul Studio), supaya tidak ada dua panel.
@@ -20,7 +20,7 @@ Bahasa panel mengikuti bahasa OBS (Indonesia atau Inggris).
 
 <img src="docs/panel.png" width="380" alt="Halaman utama: kamera, layar, dan tombol rekam">
 
-Halaman utama hanya berisi yang dipakai saat acara: kamera, layar, dan tombol rekam. Hal yang cukup diatur sekali ada di balik ikon gerigi.
+Halaman utama hanya berisi yang dipakai saat acara: kamera, layar, dan tombol rekam. Ikon mixer membuka Studio Suara, ikon map membuka folder rekaman, dan ikon gerigi berisi hal yang cukup diatur sekali.
 
 Panel menyesuaikan ukuran. Kalau sempit, nama kamera disingkat dan tombol layar jadi ikon. Kalau dipasang melebar di bawah OBS, kamera dan layar tampil berdampingan. Arahkan mouse ke kamera atau layar untuk melihat rinciannya.
 
@@ -52,11 +52,60 @@ Rekaman tidak bisa dimulai kalau sisa disk kurang dari **Sisa disk minimum**. Sa
 
 Tanda di samping nama kamera: titik merah berarti merekam, titik kuning berarti ada frame terlewat, dan **!** berarti kamera belum mengirim gambar.
 
+## Studio Suara
+
+Klik ikon mixer di bilah bawah. Pilih mic, pilih preset, lalu ubah kenopnya kalau perlu.
+
+<img src="docs/studio-suara.png" width="760" alt="Studio Suara dengan enam bagian: Bersihkan, Nada, Padatkan, Ampli, Gema, dan Keluar">
+
+| Bagian | Gunanya |
+|---|---|
+| Bersihkan | Buang dengung, bising, dan desis. |
+| Nada | Atur bass, tengah, jelas, dan udara. |
+| Padatkan | Ratakan suara pelan dan keras. |
+| Ampli | Tebalkan suara. Pilih Tabung (hangat), Trafo (nada rendah tebal), atau Pita (lembut). |
+| Gema | Atur panjang, ukuran ruang, jeda, dan terangnya. |
+| Keluar | Volume akhir dan lebar kiri-kanan. Puncaknya ditahan di −1 dB supaya tidak pecah. |
+
+- Putar kenop dengan menariknya ke atas atau bawah. Tahan Shift untuk gerakan halus, klik dua kali untuk kembali ke nilai preset.
+- **Simpan** menjadikan racikanmu preset baru dengan nama sendiri. Preset bawaan tidak pernah berubah, dan **Kembalikan** membuang perubahan.
+- **Dengar di headphone** memutar mic itu langsung, lengkap dengan efeknya. Pakai headphone, jangan speaker, supaya tidak mendenging. Mic harus ada di scene yang sedang tampil, atau jadi mic utama di Pengaturan OBS > Audio.
+- **Suara asli** mematikan efek sebentar untuk membandingkan. Siaran dan rekaman ikut memakai suara asli selama tombol ini menyala.
+
+Preset bawaan:
+
+| Preset | Potong rendah | Bass · Tengah · Jelas · Udara | Kompresor | Gema |
+|---|---|---|---|---|
+| Podcast bersih | 80 Hz | +1,5 · −2,5 · +2,5 · +1,5 dB | 3:1 | tidak ada, ditambah peredam bising dan ampli tabung tipis |
+| Murottal studio | 75 Hz | +1 · −1,5 · +1,5 · +1,5 dB | 2:1 | 1,3 detik, tipis |
+| Masjidil Haram | 90 Hz | 0 · −2 · +2 · +1,5 dB | 2,2:1 | 3,6 detik, luas dan terang |
+| Masjid Nabawi | 80 Hz | +1,5 · −1,5 · +1 · −1 dB | 2:1 | 2,3 detik, hangat |
+
+Semuanya juga meratakan volume ke sekitar −16 LUFS.
+
+- Preset masjid meniru kesan ruangnya. Setelan resmi kedua masjid tidak kami temukan.
+- Gemanya menyebar halus, bukan pantulan yang mengulang bunyi huruf.
+- Efek ikut masuk ke siaran dan rekaman, dan tidak bisa dilepas lagi dari file yang sudah jadi.
+
+## Ganti scene otomatis
+
+Untuk podcast atau tanya jawab. Klik ikon gerigi, lalu tab **Podcast**.
+
+<img src="docs/podcast.png" width="380" alt="Tab Podcast: mic dan scene tiap pembicara">
+
+1. Pilih mic dan scene untuk tiap orang. Garis di kiri menyala saat mic-nya bersuara.
+2. Pilih **Scene lebar**. Scene ini tampil saat dua orang bicara bersamaan, atau semua diam 4 detik.
+3. Di halaman utama, tekan **Scene otomatis**.
+
+- Satu input dengan dua mic wireless bisa dipakai: atur receiver ke mode **Stereo**, sambungkan lewat USB, lalu pilih **Kiri** dan **Kanan**. Suara keduanya otomatis digabung lagi ke tengah.
+- Samakan volume semua mic. Suara yang jauh lebih pelan dianggap bocoran dari mic sebelah.
+- Kalau kamu memilih scene sendiri, otomatisnya berhenti.
+
 ## Pengaturan rekaman
 
-Klik ikon gerigi, lalu tab **Rekaman**.
+Klik ikon gerigi, lalu tab **Rekam**.
 
-<img src="docs/pengaturan-rekaman.png" width="380" alt="Tab Rekaman">
+<img src="docs/pengaturan-rekaman.png" width="380" alt="Tab Rekam">
 
 | Pilihan | Artinya |
 |---|---|

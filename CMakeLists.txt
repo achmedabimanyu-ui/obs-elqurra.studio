@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(el-qurra-studio VERSION 1.3.0 LANGUAGES C CXX)
+project(el-qurra-studio VERSION 1.5.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,6 +12,10 @@ add_library(${PROJECT_NAME} MODULE
   src/hdmi-router.cpp src/hdmi-router.hpp
   src/iso-recorder.cpp src/iso-recorder.hpp
   src/guide-audio.cpp src/guide-audio.hpp
+  src/voice-filter.cpp src/voice-filter.hpp src/voice-fx.hpp
+  src/preset-store.cpp src/preset-store.hpp
+  src/studio-window.cpp src/studio-window.hpp src/knob.cpp src/knob.hpp
+  src/auto-switch.cpp src/auto-switch.hpp src/talk-switch.hpp
   src/config-manager.cpp src/config-manager.hpp)
 target_compile_definitions(${PROJECT_NAME} PRIVATE BIBUL_VERSION="${PROJECT_VERSION}")
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
@@ -43,6 +47,8 @@ if(WIN32)
     "${OBS_SOURCE_DIR}/libobs" "${OBS_SOURCE_DIR}/UI/obs-frontend-api")
   target_compile_definitions(${PROJECT_NAME} PRIVATE UNICODE _UNICODE NOMINMAX _CRT_SECURE_NO_WARNINGS)
   target_compile_options(${PROJECT_NAME} PRIVATE /W3 /utf-8 /MP /permissive- /Zc:__cplusplus)
+  # DLL hanya menyimpan nama file pdb, bukan alamat folder komputer yang mem-build.
+  target_link_options(${PROJECT_NAME} PRIVATE /PDBALTPATH:%_PDB%)
 else()
   find_package(libobs REQUIRED)
   find_package(obs-frontend-api REQUIRED)

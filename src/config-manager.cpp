@@ -38,6 +38,21 @@ void Settings::save(obs_data_t *root) const
 		obs_data_array_push_back(outs, item);
 	}
 	obs_data_set_array(d, "outputs", outs);
+
+	OBSDataAutoRelease t = obs_data_create();
+	OBSDataArrayAutoRelease people = obs_data_array_create();
+	for (const TalkerCfg &p : talk.talkers) {
+		OBSDataAutoRelease item = obs_data_create();
+		obs_data_set_string(item, "mic", p.mic.toUtf8().constData());
+		obs_data_set_int(item, "side", p.side);
+		obs_data_set_string(item, "scene", p.scene.toUtf8().constData());
+		obs_data_array_push_back(people, item);
+	}
+	obs_data_set_array(t, "talkers", people);
+	obs_data_set_string(t, "wide", talk.wideScene.toUtf8().constData());
+	obs_data_set_int(t, "hold_ms", talk.holdMs);
+	obs_data_set_int(t, "min_shot_ms", talk.minShotMs);
+	obs_data_set_obj(d, "talk", t);
 	obs_data_set_obj(root, KEY, d);
 }
 
@@ -46,6 +61,7 @@ void Settings::load(obs_data_t *root)
 	isoSources.clear();
 	outputs.clear();
 	guide = "track:1";
+	talk = TalkCfg();
 
 	OBSDataAutoRelease d = obs_data_get_obj(root, KEY);
 	if (!d) {
@@ -69,6 +85,25 @@ void Settings::load(obs_data_t *root)
 	for (size_t i = 0; arr && i < obs_data_array_count(arr); i++) {
 		OBSDataAutoRelease item = obs_data_array_item(arr, i);
 		isoSources << QString::fromUtf8(obs_data_get_string(item, "uuid"));
+	}
+
+	OBSDataAutoRelease t = obs_data_get_obj(d, "talk");
+	if (t) {
+		OBSDataArrayAutoRelease people = obs_data_get_array(t, "talkers");
+		talk.talkers.clear();
+		for (size_t i = 0; people && i < obs_data_array_count(people) && i < TalkCfg::TALKER_MAX; i++) {
+			OBSDataAutoRelease item = obs_data_array_item(people, i);
+			talk.talkers << TalkerCfg{QString::fromUtf8(obs_data_get_string(item, "mic")),
+						  qBound(0, (int)obs_data_get_int(item, "side"), 2),
+						  QString::fromUtf8(obs_data_get_string(item, "scene"))};
+		}
+		while (talk.talkers.size() < TalkCfg::TALKER_MIN)
+			talk.talkers << TalkerCfg();
+		talk.wideScene = QString::fromUtf8(obs_data_get_string(t, "wide"));
+		if (obs_data_has_user_value(t, "hold_ms"))
+			talk.holdMs = qBound(200, (int)obs_data_get_int(t, "hold_ms"), 3000);
+		if (obs_data_has_user_value(t, "min_shot_ms"))
+			talk.minShotMs = qBound(1000, (int)obs_data_get_int(t, "min_shot_ms"), 30000);
 	}
 
 	OBSDataArrayAutoRelease outs = obs_data_get_array(d, "outputs");

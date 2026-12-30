@@ -11,6 +11,24 @@ struct OutputCfg {
 	QString screen; /* QScreen::name() */
 };
 
+/* Satu pembicara: mic-nya dan scene yang menampilkannya. */
+struct TalkerCfg {
+	QString mic;   /* UUID source audio, kosong = belum dipilih */
+	int side = 0;  /* 0 = seluruh input, 1 = kanal kiri, 2 = kanal kanan */
+	QString scene; /* UUID */
+};
+
+/* Ganti scene otomatis mengikuti yang bicara. */
+struct TalkCfg {
+	static constexpr int TALKER_MIN = 2;
+	static constexpr int TALKER_MAX = 6;
+
+	QList<TalkerCfg> talkers = QList<TalkerCfg>(TALKER_MIN);
+	QString wideScene;    /* bicara bersamaan atau semua diam; kosong = tidak dipakai */
+	int holdMs = 600;
+	int minShotMs = 3000;
+};
+
 /* Pengaturan plugin. Disimpan di dalam file scene collection OBS, jadi ikut
  * saat koleksi diganti nama, diduplikat, atau diekspor. */
 struct Settings {
@@ -25,6 +43,7 @@ struct Settings {
 	int minFreeGB = 5;
 	QStringList isoSources;       /* UUID */
 	QList<OutputCfg> outputs;     /* jumlahnya diatur di Pengaturan */
+	TalkCfg talk;
 
 	Settings();
 	void save(obs_data_t *root) const;

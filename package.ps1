@@ -6,5 +6,5 @@ New-Item -ItemType Directory -Force "$plugin\bin\64bit", "$plugin\data" | Out-Nu
 Copy-Item "$PSScriptRoot\build\el-qurra-studio.dll" "$plugin\bin\64bit" -Force
 Copy-Item "$PSScriptRoot\data\*" "$plugin\data" -Recurse -Force
 Copy-Item "$PSScriptRoot\installer\*.cmd", "$PSScriptRoot\LICENSE" $out -Force
-Compress-Archive -Path $out -DestinationPath "$PSScriptRoot\release\El-Qurra-Studio-1.3.0.zip" -Force
+Compress-Archive -Path $out -DestinationPath "$PSScriptRoot\release\El-Qurra-Studio-1.5.0.zip" -Force
 Get-ChildItem $out -Recurse -File | ForEach-Object { $_.FullName.Substring($PSScriptRoot.Length + 1) }

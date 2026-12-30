@@ -1,9 +1,12 @@
 #pragma once
+#include "auto-switch.hpp"
 #include "config-manager.hpp"
 #include "hdmi-router.hpp"
 #include "iso-recorder.hpp"
+#include "studio-window.hpp"
 #include <obs-frontend-api.h>
 #include <QCheckBox>
+#include <QDoubleSpinBox>
 #include <QComboBox>
 #include <QFrame>
 #include <QGridLayout>
@@ -53,6 +56,7 @@ private:
 };
 
 class OutputRow; /* didefinisikan di control-dock.cpp */
+class TalkerRow;
 
 class ControlDock : public QWidget {
 	Q_OBJECT
@@ -63,6 +67,7 @@ public:
 
 	void frontendEvent(enum obs_frontend_event event);
 	void saveLoad(obs_data_t *data, bool saving);
+	void openStudio(obs_source_t *source = nullptr);
 
 protected:
 	void resizeEvent(QResizeEvent *e) override;
@@ -72,6 +77,7 @@ private:
 	void buildUi();
 	QWidget *buildMainPage();
 	QWidget *buildSetupPage();
+	QWidget *buildTalkTab();
 	void showSetup(bool on);
 	void showSetupTab(int tab);
 	void relayout();
@@ -89,6 +95,11 @@ private:
 	void refreshScreens();
 	void refreshGuides();
 	void refreshEncoders();
+	void refreshTalkers();
+	void resizeTalkers(int count);
+	void changedTalk();
+	void toggleAuto();
+	void showLevels();
 	void syncState();
 	void tick();
 	void watchLoad();
@@ -116,6 +127,8 @@ private:
 	Settings settings;
 	HdmiRouter router;
 	IsoRecorder recorder;
+	AutoSwitch autoSwitch;
+	QTimer levelTimer; /* lampu suara di tab Podcast, jalan hanya saat tab itu terlihat */
 	QTimer ticker;
 	QTimer refreshTimer;
 	QTimer saveTimer;
@@ -129,10 +142,19 @@ private:
 	QPushButton *recordButton, *folderButton;
 	QLabel *emptyLabel, *messageLabel, *liveLabel;
 	ElideLabel *folderLabel, *diskLabel;
-	QToolButton *allButton, *settingsButton, *openFolderButton, *tabScreens, *tabRecording;
+	QToolButton *allButton, *settingsButton, *openFolderButton, *soundButton;
+	QList<QToolButton *> tabs;
+	QList<QWidget *> tabPages;
 	QScrollArea *scroll = nullptr; /* ada setelah init() */
 	QFrame *bar;
-	QWidget *mainPage, *setupPage, *screensTab, *recordingTab;
+	QWidget *mainPage, *setupPage;
+	QVBoxLayout *talkLayout;
+	StudioWindow *studio = nullptr; /* dibuat saat pertama dibuka */
+	QList<TalkerRow *> talkerRows;
+	QSpinBox *talkerCountSpin;
+	QDoubleSpinBox *holdSpin, *shotSpin;
+	QComboBox *wideBox;
+	QToolButton *autoButton; /* di halaman utama, muncul setelah mic pembicara dipilih */
 	QBoxLayout *split; /* kamera dan output: bertumpuk, atau berdampingan kalau dock lebar */
 	QGridLayout *rowsLayout;
 	QVBoxLayout *outputsLayout, *setupOutputsLayout;

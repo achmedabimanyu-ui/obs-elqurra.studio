@@ -1,4 +1,6 @@
 #include "control-dock.hpp"
+#include "voice-filter.hpp"
+#include "voice-fx.hpp"
 #include <obs-module.h>
 #include <util/util.hpp>
 #include <QDesktopServices>
@@ -53,7 +55,9 @@ static void setProp(QWidget *w, const char *name, const QVariant &value)
 }
 
 /* Ikon digambar sendiri supaya sama di semua versi dan tema OBS. */
-static QIcon barIcon(bool gear, const QColor &color)
+enum class Glyph { Folder, Gear, Sliders };
+
+static QIcon barIcon(Glyph glyph, const QColor &color)
 {
 	QPixmap pm(64, 64);
 	pm.fill(Qt::transparent);
@@ -62,7 +66,17 @@ static QIcon barIcon(bool gear, const QColor &color)
 	p.setPen(Qt::NoPen);
 	p.setBrush(color);
 	QPainterPath path;
-	if (gear) {
+	if (glyph == Glyph::Sliders) {
+		/* Tiga jalur dengan tuas di tinggi berbeda, seperti mixer */
+		const double knobAt[3] = {40, 20, 34};
+		for (int i = 0; i < 3; i++) {
+			const double x = 13 + i * 19;
+			path.addRoundedRect(x - 2.5, 6, 5, 52, 2.5, 2.5);
+			QPainterPath handle;
+			handle.addRoundedRect(x - 8, knobAt[i] - 5, 16, 11, 4, 4);
+			path = path.united(handle);
+		}
+	} else if (glyph == Glyph::Gear) {
 		QPolygonF teeth;
 		for (int i = 0; i < 32; i++) {
 			const double r = (i % 4 == 1 || i % 4 == 2) ? 29 : 21;
@@ -257,6 +271,26 @@ public:
 	QLineEdit *nameEdit;
 };
 
+/* Satu pembicara: mic dan scene-nya. Garis kiri menyala saat mic itu bersuara. */
+class TalkerRow : public QFrame {
+public:
+	TalkerRow()
+	{
+		setObjectName("bsOutput");
+		micBox = combo("Talk.Mic");
+		sceneBox = combo("Display.Scene");
+		auto *line = new QHBoxLayout(this);
+		line->setContentsMargins(7, 0, 0, 0);
+		line->setSpacing(6);
+		for (QComboBox *box : {micBox, sceneBox}) {
+			box->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+			box->setMinimumWidth(80);
+			line->addWidget(box, 1);
+		}
+	}
+	QComboBox *micBox, *sceneBox;
+};
+
 /* ---- ControlDock ---- */
 
 ControlDock::ControlDock(QWidget *parent) : QWidget(parent)
@@ -292,6 +326,11 @@ void ControlDock::init()
 		else
 			showMessage(T("Msg.Saved").arg(saved), false);
 	});
+	levelTimer.setInterval(100);
+	connect(&levelTimer, &QTimer::timeout, this, &ControlDock::showLevels);
+	levelTimer.start();
+	connect(&autoSwitch, &AutoSwitch::changed, this, &ControlDock::syncState);
+	connect(&autoSwitch, &AutoSwitch::takenOver, this, [this] { showMessage(T("Talk.TakenOver"), false); });
 	connect(&router, &HdmiRouter::changed, this, &ControlDock::syncState);
 	connect(&router, &HdmiRouter::screenLost, this, [this] { showMessage(T("Msg.ScreenLost"), true); });
 	connect(qGuiApp, &QGuiApplication::screenAdded, this, &ControlDock::scheduleRefresh);
@@ -316,6 +355,10 @@ void ControlDock::shutdown()
 	ticker.stop();
 	refreshTimer.stop();
 	saveTimer.stop();
+	levelTimer.stop();
+	if (studio)
+		studio->hide();
+	autoSwitch.stop();
 	signal_handler_t *sh = obs_get_signal_handler();
 	signal_handler_disconnect(sh, "source_create", onSourceSignal, this);
 	signal_handler_disconnect(sh, "source_rename", onSourceSignal, this);
@@ -345,8 +388,7 @@ QWidget *ControlDock::buildMainPage()
 		head->setSpacing(8);
 		head->addWidget(label(T(title), "bsTitle"));
 		head->addWidget(note, 1);
-		if (extra)
-			head->addWidget(extra);
+		head->addWidget(extra);
 		l->addLayout(head);
 		split->addWidget(w, 1);
 		return l;
@@ -369,7 +411,12 @@ QWidget *ControlDock::buildMainPage()
 
 	/* Output layar */
 	liveLabel = label("", "bsLive");
-	l = section("Output.Title", liveLabel, nullptr);
+	autoButton = new QToolButton;
+	autoButton->setObjectName("bsAuto");
+	autoButton->setToolTip(T("Talk.Tip"));
+	autoButton->setCursor(Qt::PointingHandCursor);
+	autoButton->setFocusPolicy(Qt::TabFocus);
+	l = section("Output.Title", liveLabel, autoButton);
 	outputsLayout = new QVBoxLayout;
 	outputsLayout->setSpacing(ROW_GAP);
 	l->addLayout(outputsLayout);
@@ -386,31 +433,33 @@ QWidget *ControlDock::buildSetupPage()
 	column->setSpacing(7);
 
 	auto *head = new QHBoxLayout;
-	head->setSpacing(4);
+	head->setSpacing(0);
 	auto *back = new QToolButton;
 	back->setObjectName("bsLink");
 	back->setText("‹ " + T("Setup.Back"));
+	back->setToolTip(T("Setup.Back"));
+	back->setAccessibleName(T("Setup.Back"));
 	back->setCursor(Qt::PointingHandCursor);
 	connect(back, &QToolButton::clicked, this, [this] { showSetup(false); });
-	auto tab = [this](const char *key, int index) {
+	head->addWidget(back);
+	head->addStretch(1);
+	auto tab = [this, head](const char *key) {
+		const int index = tabs.size();
 		auto *b = new QToolButton;
 		b->setObjectName("bsTab");
 		b->setText(T(key));
 		b->setCheckable(true);
 		b->setCursor(Qt::PointingHandCursor);
 		connect(b, &QToolButton::clicked, this, [this, index] { showSetupTab(index); });
-		return b;
+		tabs << b;
+		head->addWidget(b);
 	};
-	tabScreens = tab("Setup.Screens", 0);
-	tabRecording = tab("Setup.Recording", 1);
-	head->addWidget(back);
-	head->addStretch(1);
-	head->addWidget(tabScreens);
-	head->addWidget(tabRecording);
+	for (const char *key : {"Setup.Screens", "Setup.Talk", "Setup.Recording"})
+		tab(key);
 	column->addLayout(head);
 
 	/* Tab Layar: jumlah, lalu nama dan layar tiap output */
-	screensTab = new QWidget;
+	auto *screensTab = new QWidget;
 	auto *screens = new QVBoxLayout(screensTab);
 	screens->setContentsMargins(0, 0, 0, 0);
 	screens->setSpacing(4);
@@ -425,10 +474,9 @@ QWidget *ControlDock::buildSetupPage()
 	setupOutputsLayout = new QVBoxLayout;
 	setupOutputsLayout->setSpacing(4);
 	screens->addLayout(setupOutputsLayout);
-	column->addWidget(screensTab);
 
 	/* Tab Rekaman */
-	recordingTab = new QWidget;
+	auto *recordingTab = new QWidget;
 	auto *form = new QFormLayout(recordingTab);
 	form->setContentsMargins(0, 0, 0, 0);
 	form->setHorizontalSpacing(8);
@@ -459,8 +507,53 @@ QWidget *ControlDock::buildSetupPage()
 	form->addRow(label(T("Settings.Quality"), "bsField"), qualityBox);
 	form->addRow(label(T("Settings.Encoder"), "bsField"), encoderBox);
 	form->addRow(label(T("Settings.MinDisk"), "bsField"), diskSpin);
-	column->addWidget(recordingTab);
+	tabPages = {screensTab, buildTalkTab(), recordingTab};
+	for (QWidget *p : tabPages)
+		column->addWidget(p);
 	column->addStretch(1);
+	return page;
+}
+
+QWidget *ControlDock::buildTalkTab()
+{
+	auto *page = new QWidget;
+	auto *l = new QVBoxLayout(page);
+	l->setContentsMargins(0, 0, 0, 0);
+	l->setSpacing(4);
+	auto field = [l](const char *key, const char *tip, std::initializer_list<QWidget *> boxes, int stretch) {
+		auto *row = new QHBoxLayout;
+		row->setSpacing(6);
+		auto *text = new ElideLabel(T(key));
+		text->setObjectName("bsField");
+		text->setToolTip(T(tip));
+		row->addWidget(text, 1);
+		for (QWidget *w : boxes) {
+			w->setToolTip(T(tip));
+			w->setAccessibleName(T(key));
+			row->addWidget(w, stretch);
+		}
+		l->addLayout(row);
+	};
+	talkerCountSpin = new QSpinBox;
+	talkerCountSpin->setRange(TalkCfg::TALKER_MIN, TalkCfg::TALKER_MAX);
+	field("Talk.Count", "Talk.CountTip", {talkerCountSpin}, 0);
+	talkLayout = new QVBoxLayout;
+	talkLayout->setSpacing(4);
+	l->addLayout(talkLayout);
+	wideBox = combo("Talk.Wide");
+	field("Talk.Wide", "Talk.WideTip", {wideBox}, 1);
+	auto seconds = [](double from, double to, double step) {
+		auto *spin = new QDoubleSpinBox;
+		spin->setRange(from, to);
+		spin->setSingleStep(step);
+		spin->setDecimals(1);
+		spin->setSuffix(" " + T("Talk.Seconds"));
+		return spin;
+	};
+	holdSpin = seconds(0.2, 3, 0.1);
+	shotSpin = seconds(1, 30, 0.5);
+	field("Talk.Hold", "Talk.HoldTip", {holdSpin}, 0);
+	field("Talk.Shot", "Talk.ShotTip", {shotSpin}, 0);
 	return page;
 }
 
@@ -519,10 +612,12 @@ void ControlDock::buildUi()
 		b->setCursor(Qt::PointingHandCursor);
 		return b;
 	};
+	soundButton = iconButton(T("Studio.Open"));
 	openFolderButton = iconButton(T("Bar.OpenFolder"));
 	settingsButton = iconButton(T("Settings.Title"));
 	settingsButton->setCheckable(true);
 	actions->addWidget(recordButton, 1);
+	actions->addWidget(soundButton);
 	actions->addWidget(openFolderButton);
 	actions->addWidget(settingsButton);
 	barLayout->addLayout(actions);
@@ -530,7 +625,8 @@ void ControlDock::buildUi()
 	showSetupTab(0);
 
 	/* Roda mouse di atas kotak pilihan tidak boleh mengganti nilai, apalagi scene yang sedang tayang. */
-	for (QWidget *w : std::initializer_list<QWidget *>{guideBox, encoderBox, qualityBox, diskSpin, outputCountSpin})
+	for (QWidget *w : std::initializer_list<QWidget *>{guideBox, encoderBox, qualityBox, diskSpin, outputCountSpin,
+							    talkerCountSpin, wideBox, holdSpin, shotSpin})
 		w->installEventFilter(this);
 
 	/* Interaksi */
@@ -539,6 +635,7 @@ void ControlDock::buildUi()
 		setAll(std::any_of(rows.begin(), rows.end(), [](SourceRow *r) { return !r->check->isChecked(); }));
 	});
 	connect(settingsButton, &QToolButton::clicked, this, [this](bool on) { showSetup(on); });
+	connect(soundButton, &QToolButton::clicked, this, [this] { openStudio(); });
 	connect(openFolderButton, &QToolButton::clicked, this, [this] {
 		QDir().mkpath(settings.folder);
 		QDesktopServices::openUrl(QUrl::fromLocalFile(settings.folder));
@@ -550,6 +647,16 @@ void ControlDock::buildUi()
 		settings.folder = dir;
 		changedSetting();
 	});
+	connect(autoButton, &QToolButton::clicked, this, &ControlDock::toggleAuto);
+	connect(talkerCountSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int n) {
+		if (filling)
+			return;
+		resizeTalkers(n);
+		changedTalk();
+	});
+	connect(wideBox, &QComboBox::currentIndexChanged, this, &ControlDock::changedTalk);
+	connect(holdSpin, &QDoubleSpinBox::valueChanged, this, &ControlDock::changedTalk);
+	connect(shotSpin, &QDoubleSpinBox::valueChanged, this, &ControlDock::changedTalk);
 	auto bind = [this](QComboBox *box, QString Settings::*field) {
 		connect(box, &QComboBox::currentIndexChanged, this, [this, box, field] {
 			if (filling)
@@ -586,10 +693,11 @@ void ControlDock::showSetup(bool on)
 
 void ControlDock::showSetupTab(int tab)
 {
-	tabScreens->setChecked(tab == 0);
-	tabRecording->setChecked(tab == 1);
-	screensTab->setVisible(tab == 0);
-	recordingTab->setVisible(tab == 1);
+	for (int i = 0; i < tabs.size(); i++) {
+		tabs[i]->setChecked(i == tab);
+		tabPages[i]->setVisible(i == tab);
+	}
+	scroll->verticalScrollBar()->setValue(0);
 }
 
 bool ControlDock::eventFilter(QObject *o, QEvent *e)
@@ -678,7 +786,7 @@ void ControlDock::applyStyle()
 	const QString amber = dark ? "#F5B94A" : "#8F5A00";
 	QString qss = R"(
 #bsScroll, #bsBody { background: transparent; }
-#ElQurraStudio QComboBox, #ElQurraStudio QSpinBox, #ElQurraStudio QLineEdit {
+#ElQurraStudio QComboBox, #ElQurraStudio QSpinBox, #ElQurraStudio QDoubleSpinBox, #ElQurraStudio QLineEdit {
 	min-height: 19px; padding: 3px 6px; margin: 0; }
 #bsBar { background: rgba(INK,0.045); border: none; border-top: 1px solid rgba(INK,0.09); }
 #bsTitle { font-weight: 600; background: transparent; }
@@ -704,9 +812,14 @@ void ControlDock::applyStyle()
 #bsLink { border: none; background: transparent; color: TEAL; padding: 1px 2px; }
 #bsLink:hover { text-decoration: underline; }
 #bsLink:disabled { color: rgba(INK,0.35); }
-#bsTab { border: none; background: transparent; color: rgba(INK,0.62); padding: 3px 9px; border-radius: 6px; }
+#bsTab { border: none; background: transparent; color: rgba(INK,0.62); padding: 3px 6px; border-radius: 6px; }
 #bsTab:hover { background: rgba(INK,0.07); }
 #bsTab:checked { background: rgba(INK,0.12); color: INKCOLOR; font-weight: 600; }
+#bsTab[tight="true"] { font-size: 8pt; padding: 3px 1px; }
+#bsAuto { border: 1px solid TEAL; color: TEAL; background: transparent; border-radius: 6px; padding: 0 5px; font-size: 8pt; }
+#bsAuto:hover { background: rgba(INK,0.07); }
+#bsAuto[live="true"] { color: DARKINK; background: TEAL; font-weight: 600; }
+#bsAuto:focus { border-color: rgba(INK,0.75); }
 #bsIcon { border: 1px solid transparent; background: rgba(INK,0.07); border-radius: 7px; padding: 5px; }
 #bsIcon:hover { background: rgba(INK,0.14); }
 #bsIcon:checked { border-color: TEAL; }
@@ -733,8 +846,11 @@ void ControlDock::applyStyle()
 		.replace("AMBER", amber);
 	setStyleSheet(qss);
 	const QColor icon = dark ? QColor(255, 255, 255, 200) : QColor(0, 0, 0, 190);
-	openFolderButton->setIcon(barIcon(false, icon));
-	settingsButton->setIcon(barIcon(true, icon));
+	openFolderButton->setIcon(barIcon(Glyph::Folder, icon));
+	soundButton->setIcon(barIcon(Glyph::Sliders, icon));
+	if (studio)
+		studio->applyStyle();
+	settingsButton->setIcon(barIcon(Glyph::Gear, icon));
 }
 
 /* ---- data ---- */
@@ -779,6 +895,9 @@ void ControlDock::refreshAll()
 	refreshSources();
 	refreshGuides();
 	refreshEncoders();
+	if (studio && studio->isVisible())
+		studio->refresh();
+	refreshTalkers();
 	qualityBox->setCurrentIndex(std::max(0, qualityBox->findData(settings.quality)));
 	diskSpin->setValue(settings.minFreeGB);
 	outputCountSpin->setValue(outputRows.size());
@@ -977,6 +1096,138 @@ void ControlDock::refreshEncoders()
 	for (const auto &e : list)
 		encoderBox->addItem(e.label, e.id);
 	encoderBox->setCurrentIndex(std::max(0, encoderBox->findData(settings.encoder)));
+}
+
+/* ---- suara dan ganti scene otomatis ---- */
+
+static QList<QPair<QString, QString>> audioSources()
+{
+	QList<QPair<QString, QString>> list; /* nama, UUID */
+	obs_enum_sources(
+		[](void *param, obs_source_t *s) {
+			const uint32_t flags = obs_source_get_output_flags(s);
+			if ((flags & OBS_SOURCE_AUDIO) && !(flags & OBS_SOURCE_COMPOSITE) && !obs_source_removed(s))
+				static_cast<QList<QPair<QString, QString>> *>(param)->append(
+					{QString::fromUtf8(obs_source_get_name(s)), QString::fromUtf8(obs_source_get_uuid(s))});
+			return true;
+		},
+		&list);
+	std::sort(list.begin(), list.end(),
+		  [](const auto &a, const auto &b) { return a.first.localeAwareCompare(b.first) < 0; });
+	return list;
+}
+
+void ControlDock::openStudio(obs_source_t *source)
+{
+	if (closed)
+		return;
+	if (!studio)
+		studio = new StudioWindow(static_cast<QWidget *>(obs_frontend_get_main_window()));
+	studio->openFor(source ? QString::fromUtf8(obs_source_get_uuid(source)) : QString());
+}
+
+void ControlDock::resizeTalkers(int count)
+{
+	while (settings.talk.talkers.size() > count)
+		settings.talk.talkers.removeLast();
+	while (settings.talk.talkers.size() < count)
+		settings.talk.talkers << TalkerCfg();
+	const bool was = filling;
+	filling = true;
+	refreshTalkers();
+	filling = was;
+}
+
+void ControlDock::refreshTalkers()
+{
+	const TalkCfg &cfg = settings.talk;
+	while (talkerRows.size() > cfg.talkers.size()) {
+		TalkerRow *row = talkerRows.takeLast();
+		talkLayout->removeWidget(row);
+		row->hide();
+		row->deleteLater();
+	}
+	while (talkerRows.size() < cfg.talkers.size()) {
+		auto *row = new TalkerRow;
+		talkerRows << row;
+		talkLayout->addWidget(row);
+		for (QComboBox *box : {row->micBox, row->sceneBox}) {
+			box->installEventFilter(this);
+			connect(box, &QComboBox::currentIndexChanged, this, &ControlDock::changedTalk);
+		}
+	}
+	const auto mics = audioSources();
+	/* Kotak scene dengan pilihan kosong di atas, supaya scene yang terhapus tidak diam-diam diganti. */
+	auto scenes = [this](QComboBox *box, const QString &wanted, const char *none) {
+		fillScenes(box, wanted);
+		box->insertItem(0, T(none), QString());
+		box->setCurrentIndex(std::max(0, box->findData(wanted)));
+	};
+	for (int i = 0; i < talkerRows.size(); i++) {
+		const TalkerCfg &t = cfg.talkers[i];
+		QComboBox *box = talkerRows[i]->micBox;
+		box->clear();
+		box->addItem(T("Talk.PickMic").arg(i + 1), QString());
+		for (const auto &[name, uuid] : mics) {
+			box->addItem(name, uuid + "|0");
+			box->addItem(T("Talk.Left") + " · " + name, uuid + "|1");
+			box->addItem(T("Talk.Right") + " · " + name, uuid + "|2");
+		}
+		box->setCurrentIndex(std::max(0, box->findData(t.mic + "|" + QString::number(t.side))));
+		scenes(talkerRows[i]->sceneBox, t.scene, "Talk.PickScene");
+	}
+	scenes(wideBox, cfg.wideScene, "Talk.NoWide");
+	talkerCountSpin->setValue(cfg.talkers.size());
+	holdSpin->setValue(cfg.holdMs / 1000.0);
+	shotSpin->setValue(cfg.minShotMs / 1000.0);
+}
+
+/* Baca ulang pilihan di tab Podcast. Kalau sedang otomatis, langsung dipakai. */
+void ControlDock::changedTalk()
+{
+	if (filling)
+		return;
+	TalkCfg &cfg = settings.talk;
+	const TalkCfg before = cfg;
+	for (int i = 0; i < talkerRows.size() && i < cfg.talkers.size(); i++) {
+		const QString mic = talkerRows[i]->micBox->currentData().toString();
+		cfg.talkers[i] = TalkerCfg{mic.section('|', 0, 0), mic.section('|', 1).toInt(),
+					   talkerRows[i]->sceneBox->currentData().toString()};
+	}
+	cfg.wideScene = wideBox->currentData().toString();
+	cfg.holdMs = qRound(holdSpin->value() * 1000);
+	cfg.minShotMs = qRound(shotSpin->value() * 1000);
+	/* Mic yang tidak lagi dibagi kiri/kanan kembali ke mode biasa. */
+	for (const TalkerCfg &t : before.talkers) {
+		if (!t.side || std::any_of(cfg.talkers.begin(), cfg.talkers.end(),
+					   [&t](const TalkerCfg &n) { return n.mic == t.mic && n.side; }))
+			continue;
+		OBSSourceAutoRelease s = obs_get_source_by_uuid(t.mic.toUtf8().constData());
+		Voice::setDual(s, false);
+	}
+	AutoSwitch::prepare(cfg);
+	if (autoSwitch.active() && !autoSwitch.start(cfg))
+		autoSwitch.stop();
+	changedSetting();
+}
+
+void ControlDock::toggleAuto()
+{
+	showMessage({}, false);
+	if (autoSwitch.active())
+		autoSwitch.stop();
+	else if (!autoSwitch.start(settings.talk))
+		showMessage(T("Talk.NotReady"), true);
+}
+
+void ControlDock::showLevels()
+{
+	if (closed || !isVisible())
+		return;
+	for (int i = 0; i < talkerRows.size() && i < settings.talk.talkers.size(); i++) {
+		if (talkerRows[i]->isVisible())
+			setProp(talkerRows[i], "live", AutoSwitch::level(settings.talk.talkers[i]) > -45.0f);
+	}
 }
 
 /* ---- output layar ---- */
@@ -1213,7 +1464,18 @@ void ControlDock::syncState()
 		setProp(row->toggle, "live", live);
 	}
 
-	liveLabel->setText(liveCount ? "● " + T("Output.LiveCount").arg(liveCount) : QString());
+	const bool haveMic = std::any_of(settings.talk.talkers.begin(), settings.talk.talkers.end(),
+					 [](const TalkerCfg &t) { return !t.mic.isEmpty(); });
+	const bool autoOn = autoSwitch.active();
+	autoButton->setVisible(haveMic);
+	autoButton->setText(autoOn ? "■ " + T("Talk.On") : "▶ " + (compact ? T("Talk.OffShort") : T("Talk.Off")));
+	autoButton->setAccessibleName(autoOn ? T("Talk.On") : T("Talk.Off"));
+	setProp(autoButton, "live", autoOn);
+
+	liveLabel->setText(liveCount ? "● " + (compact ? QString::number(liveCount) : T("Output.LiveCount").arg(liveCount))
+				     : QString());
+	for (QToolButton *t : tabs)
+		setProp(t, "tight", compact);
 
 	const bool rec = recorder.active();
 	const int picked = (int)std::count_if(rows.begin(), rows.end(),
@@ -1316,11 +1578,15 @@ void ControlDock::frontendEvent(enum obs_frontend_event event)
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CLEANUP:
 		recorder.stopSync();
 		recorder.clearErrors();
+		autoSwitch.stop();
 		stopAllOutputs();
 		break;
 	case OBS_FRONTEND_EVENT_FINISHED_LOADING:
 		showOnStart();
 		scheduleRefresh();
+		break;
+	case OBS_FRONTEND_EVENT_SCENE_CHANGED:
+		autoSwitch.sceneChanged();
 		break;
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGED:
 	case OBS_FRONTEND_EVENT_SCENE_LIST_CHANGED:
