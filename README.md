@@ -18,7 +18,7 @@ Plugin OBS Studio untuk kajian, podcast, dan rekaman murottal:
 3. Klik dua kali `Pasang.cmd`. Tidak perlu admin.
 4. Buka OBS. Panel **El Qurra Studio** muncul di sisi kanan setiap kali OBS dibuka.
 
-Versi 1.6.0, untuk Windows 10 dan 11. Diuji di OBS 30.2.3. Versi Mac sedang disiapkan dan belum bisa diunduh.
+Versi 1.6.0, untuk Windows 10 dan 11. Diuji di OBS 30.2.3. Belum tersedia untuk Mac.
 
 - Bahasa panel mengikuti bahasa OBS (Indonesia atau Inggris).
 - Untuk memperbarui, pasang versi baru dengan cara yang sama. Pengaturanmu tetap ada.
