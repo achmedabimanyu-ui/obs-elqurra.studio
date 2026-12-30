@@ -5,7 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OBS=30.2.3
 DEPS=2024-05-08
-VERSION=$(sed -n 's/^project(el-qurra-studio VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
 ALAT="$PWD/build-mac/alat"
 mkdir -p "$ALAT/deps" "$ALAT/qt6"
 
@@ -39,6 +38,6 @@ chmod +x "$OUT"/*.command
 strip -x "$OUT/el-qurra-studio.plugin/Contents/MacOS/el-qurra-studio"
 codesign --force --sign - "$OUT/el-qurra-studio.plugin" # tanda tangan lokal, wajib di Apple Silicon
 codesign --verify --strict "$OUT/el-qurra-studio.plugin"
-ditto -c -k --norsrc --keepParent "$OUT" "build-mac/El-Qurra-Studio-$VERSION-Mac.zip"
+ditto -c -k --norsrc --keepParent "$OUT" "build-mac/El-Qurra-Studio-Mac.zip"
 lipo -archs "$OUT/el-qurra-studio.plugin/Contents/MacOS/el-qurra-studio"
 ls -l build-mac/*.zip
