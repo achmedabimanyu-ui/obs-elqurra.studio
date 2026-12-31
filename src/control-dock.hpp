@@ -3,6 +3,8 @@
 #include "config-manager.hpp"
 #include "hdmi-router.hpp"
 #include "iso-recorder.hpp"
+#include "remote-control.hpp"
+#include "remote-window.hpp"
 #include "studio-window.hpp"
 #include <obs-frontend-api.h>
 #include <QCheckBox>
@@ -117,6 +119,9 @@ private:
 	void moveOutput(OutputRow *row);
 	bool screenBusy(const QString &name, const OutputRow *except) const;
 	void toggleRecording();
+	void remoteState(QJsonObject &root) const;
+	void remoteDo(const QJsonObject &command);
+	void openRemote();
 	void setAll(bool on);
 	QString fillScenes(QComboBox *box, const QString &wanted);
 	QString fillScreens(QComboBox *box, const QString &wanted);
@@ -128,6 +133,8 @@ private:
 	HdmiRouter router;
 	IsoRecorder recorder;
 	AutoSwitch autoSwitch;
+	RemoteControl remote;
+	int messageCount = 0; /* supaya HP tahu ada pesan baru walau tulisannya sama */
 	QTimer levelTimer; /* lampu suara di tab Podcast, jalan hanya saat tab itu terlihat */
 	QTimer ticker;
 	QTimer refreshTimer;
@@ -142,7 +149,7 @@ private:
 	QPushButton *recordButton, *folderButton;
 	QLabel *emptyLabel, *messageLabel, *liveLabel;
 	ElideLabel *folderLabel, *diskLabel;
-	QToolButton *allButton, *settingsButton, *openFolderButton, *soundButton;
+	QToolButton *allButton, *settingsButton, *openFolderButton, *soundButton, *remoteButton;
 	QList<QToolButton *> tabs;
 	QList<QWidget *> tabPages;
 	QScrollArea *scroll = nullptr; /* ada setelah init() */
@@ -150,6 +157,7 @@ private:
 	QWidget *mainPage, *setupPage;
 	QVBoxLayout *talkLayout;
 	StudioWindow *studio = nullptr; /* dibuat saat pertama dibuka */
+	RemoteWindow *remoteWindow = nullptr;
 	QList<TalkerRow *> talkerRows;
 	QSpinBox *talkerCountSpin;
 	QDoubleSpinBox *holdSpin, *shotSpin;

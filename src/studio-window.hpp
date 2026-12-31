@@ -18,6 +18,7 @@ public:
 	explicit StudioWindow(QWidget *parent);
 	void openFor(const QString &micUuid = QString()); /* kosong = mic terakhir */
 	void refresh();    /* daftar source berubah */
+	void reload();     /* suara diubah dari luar jendela ini */
 	void applyStyle(); /* tema OBS berubah */
 
 protected:

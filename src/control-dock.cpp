@@ -14,6 +14,8 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QMouseEvent>
@@ -55,7 +57,7 @@ static void setProp(QWidget *w, const char *name, const QVariant &value)
 }
 
 /* Ikon digambar sendiri supaya sama di semua versi dan tema OBS. */
-enum class Glyph { Folder, Gear, Sliders };
+enum class Glyph { Folder, Gear, Sliders, Phone };
 
 static QIcon barIcon(Glyph glyph, const QColor &color)
 {
@@ -76,6 +78,12 @@ static QIcon barIcon(Glyph glyph, const QColor &color)
 			handle.addRoundedRect(x - 8, knobAt[i] - 5, 16, 11, 4, 4);
 			path = path.united(handle);
 		}
+	} else if (glyph == Glyph::Phone) {
+		path.addRoundedRect(16, 4, 32, 56, 7, 7);
+		QPainterPath inside;
+		inside.addRoundedRect(21, 11, 22, 35, 2, 2);
+		inside.addEllipse(QPointF(32, 53), 3, 3);
+		path = path.subtracted(inside);
 	} else if (glyph == Glyph::Gear) {
 		QPolygonF teeth;
 		for (int i = 0; i < 32; i++) {
@@ -336,6 +344,18 @@ void ControlDock::init()
 	connect(qGuiApp, &QGuiApplication::screenAdded, this, &ControlDock::scheduleRefresh);
 	connect(qGuiApp, &QGuiApplication::screenRemoved, this, &ControlDock::scheduleRefresh);
 
+	remote.addPanel = [this](QJsonObject &root) { remoteState(root); };
+	remote.doPanel = [this](const QJsonObject &command) { remoteDo(command); };
+	remote.soundChanged = [this] {
+		scheduleSave();
+		if (studio)
+			studio->reload();
+	};
+	connect(&remote.server, &RemoteServer::changed, this, [this] {
+		if (!closed)
+			setProp(remoteButton, "live", remote.server.active());
+	});
+
 	signal_handler_t *sh = obs_get_signal_handler();
 	signal_handler_connect(sh, "source_create", onSourceSignal, this);
 	signal_handler_connect(sh, "source_rename", onSourceSignal, this);
@@ -356,6 +376,9 @@ void ControlDock::shutdown()
 	refreshTimer.stop();
 	saveTimer.stop();
 	levelTimer.stop();
+	remote.server.stop();
+	if (remoteWindow)
+		remoteWindow->hide();
 	if (studio)
 		studio->hide();
 	autoSwitch.stop();
@@ -613,11 +636,13 @@ void ControlDock::buildUi()
 		return b;
 	};
 	soundButton = iconButton(T("Studio.Open"));
+	remoteButton = iconButton(T("Remote.Open"));
 	openFolderButton = iconButton(T("Bar.OpenFolder"));
 	settingsButton = iconButton(T("Settings.Title"));
 	settingsButton->setCheckable(true);
 	actions->addWidget(recordButton, 1);
 	actions->addWidget(soundButton);
+	actions->addWidget(remoteButton);
 	actions->addWidget(openFolderButton);
 	actions->addWidget(settingsButton);
 	barLayout->addLayout(actions);
@@ -636,6 +661,7 @@ void ControlDock::buildUi()
 	});
 	connect(settingsButton, &QToolButton::clicked, this, [this](bool on) { showSetup(on); });
 	connect(soundButton, &QToolButton::clicked, this, [this] { openStudio(); });
+	connect(remoteButton, &QToolButton::clicked, this, &ControlDock::openRemote);
 	connect(openFolderButton, &QToolButton::clicked, this, [this] {
 		QDir().mkpath(settings.folder);
 		QDesktopServices::openUrl(QUrl::fromLocalFile(settings.folder));
@@ -823,6 +849,7 @@ void ControlDock::applyStyle()
 #bsIcon { border: 1px solid transparent; background: rgba(INK,0.07); border-radius: 7px; padding: 5px; }
 #bsIcon:hover { background: rgba(INK,0.14); }
 #bsIcon:checked { border-color: TEAL; }
+#bsIcon[live="true"] { background: rgba(52,211,180,0.24); }
 #bsDisplayButton { border: 1px solid TEAL; color: TEAL; background: transparent;
 	border-radius: 6px; padding: 2px 8px; min-height: 0; font-weight: 600; }
 #bsDisplayButton:hover { background: rgba(INK,0.07); }
@@ -848,8 +875,11 @@ void ControlDock::applyStyle()
 	const QColor icon = dark ? QColor(255, 255, 255, 200) : QColor(0, 0, 0, 190);
 	openFolderButton->setIcon(barIcon(Glyph::Folder, icon));
 	soundButton->setIcon(barIcon(Glyph::Sliders, icon));
+	remoteButton->setIcon(barIcon(Glyph::Phone, icon));
 	if (studio)
 		studio->applyStyle();
+	if (remoteWindow)
+		remoteWindow->applyStyle();
 	settingsButton->setIcon(barIcon(Glyph::Gear, icon));
 }
 
@@ -1124,6 +1154,65 @@ void ControlDock::openStudio(obs_source_t *source)
 	if (!studio)
 		studio = new StudioWindow(static_cast<QWidget *>(obs_frontend_get_main_window()));
 	studio->openFor(source ? QString::fromUtf8(obs_source_get_uuid(source)) : QString());
+}
+
+/* ---- remot HP ---- */
+
+void ControlDock::openRemote()
+{
+	if (closed)
+		return;
+	if (!remoteWindow)
+		remoteWindow = new RemoteWindow(static_cast<QWidget *>(obs_frontend_get_main_window()), remote.server);
+	remoteWindow->open();
+}
+
+void ControlDock::remoteState(QJsonObject &root) const
+{
+	const auto picked = std::count_if(rows.begin(), rows.end(), [](SourceRow *r) { return r->check->isChecked(); });
+	root["cam"] = QJsonObject{{"on", recorder.active() && !recorder.stopping()},
+				  {"busy", recorder.stopping()},
+				  {"sec", recorder.elapsedMs() / 1000},
+				  {"count", (int)picked}};
+	QJsonArray outputs;
+	for (const OutputRow *row : outputRows)
+		outputs << QJsonObject{{"name", row->nameEdit->text()},
+				       {"scene", row->sceneUuid},
+				       {"screen", row->screenBox->currentText()},
+				       {"on", !row->shownOn.isEmpty() && router.isOpen(row->shownOn)}};
+	root["outs"] = outputs;
+	root["auto"] = QJsonObject{{"on", autoSwitch.active()}, {"ready", AutoSwitch::ready(settings.talk).size() + !settings.talk.wideScene.isEmpty() > 1}};
+	const qint64 free = IsoRecorder::freeBytes(settings.folder);
+	root["disk"] = QJsonObject{{"text", free < 0 ? QString() : T("Bar.Free").arg(prettySize(free))},
+				   {"low", free >= 0 && free < (qint64)settings.minFreeGB * 1024 * 1024 * 1024}};
+	root["msg"] = QJsonObject{{"n", messageCount},
+				  {"text", messageLabel->isHidden() ? QString() : messageLabel->text()},
+				  {"bad", messageLabel->property("error").toBool()}};
+}
+
+void ControlDock::remoteDo(const QJsonObject &c)
+{
+	/* HP mengirim keadaan yang diinginkan, bukan "ganti", jadi pencet dua kali tidak membalikkannya. */
+	const QString a = c["a"].toString();
+	const bool on = c["on"].toBool();
+	const int at = c["i"].toInt(-1);
+	OutputRow *row = at >= 0 && at < outputRows.size() ? outputRows[at] : nullptr;
+	if (closed)
+		return;
+	if (a == "cam") {
+		if (recorder.active() != on)
+			toggleRecording();
+	} else if (a == "auto") {
+		if (autoSwitch.active() != on)
+			toggleAuto();
+	} else if (a == "out" && row) {
+		if (row->shownOn.isEmpty() == on)
+			toggleOutput(row);
+	} else if (a == "outscene" && row) {
+		const int scene = row->sceneBox->findData(c["id"].toString());
+		if (scene >= 0)
+			row->sceneBox->setCurrentIndex(scene);
+	}
 }
 
 void ControlDock::resizeTalkers(int count)
@@ -1424,6 +1513,7 @@ void ControlDock::setAll(bool on)
 void ControlDock::showMessage(const QString &text, bool isError)
 {
 	messageLabel->setText(text);
+	messageCount += !text.isEmpty();
 	setProp(messageLabel, "error", isError);
 	messageLabel->setVisible(!text.isEmpty());
 	placeMessage();
@@ -1573,6 +1663,7 @@ void ControlDock::showOnStart()
 
 void ControlDock::frontendEvent(enum obs_frontend_event event)
 {
+	remote.server.poke();
 	switch (event) {
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGING:
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CLEANUP:
@@ -1582,6 +1673,7 @@ void ControlDock::frontendEvent(enum obs_frontend_event event)
 		stopAllOutputs();
 		break;
 	case OBS_FRONTEND_EVENT_FINISHED_LOADING:
+		remote.server.load();
 		showOnStart();
 		scheduleRefresh();
 		break;

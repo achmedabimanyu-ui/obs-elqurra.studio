@@ -438,13 +438,13 @@ void StudioWindow::loadMic()
 
 VoiceParams StudioWindow::basePreset() const
 {
-	if (state.preset.startsWith(PresetStore::PREFIX)) {
-		const auto mine = PresetStore::all();
-		const QString name = state.preset.mid(PresetStore::PREFIX.size());
-		return mine.contains(name) ? mine[name] : state.params;
-	}
-	const VoicePreset *p = builtinPreset(state.preset.toStdString());
-	return p ? p->p : VoiceParams();
+	return PresetStore::find(state.preset, state.params);
+}
+
+void StudioWindow::reload()
+{
+	if (isVisible())
+		loadMic();
 }
 
 void StudioWindow::fillPresets()

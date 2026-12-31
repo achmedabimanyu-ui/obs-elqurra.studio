@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
-project(el-qurra-studio VERSION 1.6.0 LANGUAGES C CXX)
+project(el-qurra-studio VERSION 1.7.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network)
 
 add_library(${PROJECT_NAME} MODULE
   src/plugin-main.cpp
@@ -16,9 +16,12 @@ add_library(${PROJECT_NAME} MODULE
   src/preset-store.cpp src/preset-store.hpp
   src/studio-window.cpp src/studio-window.hpp src/knob.cpp src/knob.hpp
   src/auto-switch.cpp src/auto-switch.hpp src/talk-switch.hpp
+  src/remote-server.cpp src/remote-server.hpp src/remote-control.cpp src/remote-control.hpp
+  src/remote-window.cpp src/remote-window.hpp src/qr.hpp
+  src/live-view.cpp src/live-view.hpp
   src/config-manager.cpp src/config-manager.hpp)
 target_compile_definitions(${PROJECT_NAME} PRIVATE PLUGIN_VERSION="${PROJECT_VERSION}")
-target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 set_target_properties(${PROJECT_NAME} PROPERTIES PREFIX "")
 
 if(WIN32)
@@ -45,6 +48,7 @@ if(WIN32)
   file(WRITE "${CMAKE_BINARY_DIR}/obs-gen/obsconfig.h" "#pragma once\n")
   target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE "${CMAKE_BINARY_DIR}/obs-gen"
     "${OBS_SOURCE_DIR}/libobs" "${OBS_SOURCE_DIR}/UI/obs-frontend-api")
+  target_link_libraries(${PROJECT_NAME} PRIVATE iphlpapi)
   target_compile_definitions(${PROJECT_NAME} PRIVATE UNICODE _UNICODE NOMINMAX _CRT_SECURE_NO_WARNINGS)
   target_compile_options(${PROJECT_NAME} PRIVATE /W3 /utf-8 /MP /permissive- /Zc:__cplusplus)
   # DLL hanya menyimpan nama file pdb, bukan alamat folder komputer yang mem-build.
@@ -64,6 +68,10 @@ elseif(APPLE)
   foreach(lang en-US id-ID)
     target_sources(${PROJECT_NAME} PRIVATE data/locale/${lang}.ini)
     set_source_files_properties(data/locale/${lang}.ini PROPERTIES MACOSX_PACKAGE_LOCATION Resources/locale)
+  endforeach()
+  foreach(file index.html icon.png)
+    target_sources(${PROJECT_NAME} PRIVATE data/remote/${file})
+    set_source_files_properties(data/remote/${file} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/remote)
   endforeach()
   # Qt diambil dari dalam aplikasi OBS.
   set_target_properties(${PROJECT_NAME} PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION plugin

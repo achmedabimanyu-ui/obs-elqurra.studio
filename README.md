@@ -6,6 +6,7 @@ Plugin OBS Studio untuk kajian, podcast, dan rekaman murottal:
 - **Rekaman per kamera:** tiap kamera jadi file sendiri.
 - **Studio Suara:** preset podcast dan murottal, ampli, gema, dan preset buatan sendiri.
 - **Scene otomatis:** scene berganti mengikuti orang yang bicara.
+- **Remot HP:** pindah scene, rekam, dan atur suara dari HP, tanpa aplikasi dan tanpa internet.
 
 ![Panel El Qurra Studio di sisi kanan OBS](docs/obs.png)
 
@@ -13,22 +14,24 @@ Plugin OBS Studio untuk kajian, podcast, dan rekaman murottal:
 
 ### **[Unduh El Qurra Studio](https://github.com/achmedabimanyu-ui/obs-bibul/archive/refs/heads/main.zip)**
 
-1. Ekstrak file yang diunduh, lalu buka folder `Windows`.
+1. Klik kanan file yang diunduh, pilih **Extract All**, lalu buka foldernya.
 2. Tutup OBS.
-3. Klik dua kali `Pasang.cmd`. Tidak perlu admin.
+3. Klik dua kali `PASANG.cmd`. Tidak perlu admin.
 4. Buka OBS. Panel **El Qurra Studio** muncul di sisi kanan setiap kali OBS dibuka.
 
-Versi 1.6.0, untuk Windows 10 dan 11. Diuji di OBS 30.2.3. Belum tersedia untuk Mac.
+Versi 1.7.0, untuk Windows 10 dan 11. Diuji di OBS 30.2.3. Belum tersedia untuk Mac.
 
 - Bahasa panel mengikuti bahasa OBS (Indonesia atau Inggris).
 - Untuk memperbarui, pasang versi baru dengan cara yang sama. Pengaturanmu tetap ada.
-- Untuk mencopot, jalankan `Copot.cmd`. Hasil rekaman tidak ikut terhapus.
+- Kalau muncul "Windows protected your PC", klik **More info**, lalu **Run anyway**. Pesan itu muncul karena file ini belum ditandatangani.
+- Mau pakai HP sebagai remot? Jalankan juga `IZINKAN-HP.cmd`, cukup sekali. Lihat [Remot HP](#remot-hp).
+- Untuk mencopot, jalankan `COPOT.cmd`. Hasil rekaman tidak ikut terhapus.
 
 ## Panel
 
 <img src="docs/panel.png" width="380" alt="Halaman utama: kamera, layar, dan tombol rekam">
 
-Halaman utama hanya berisi yang dipakai saat acara: kamera, layar, dan tombol rekam. Ikon mixer membuka Studio Suara, ikon map membuka folder rekaman, dan ikon gerigi berisi hal yang cukup diatur sekali.
+Halaman utama hanya berisi yang dipakai saat acara: kamera, layar, dan tombol rekam. Ikon mixer membuka Studio Suara, ikon HP membuka Remot HP, ikon map membuka folder rekaman, dan ikon gerigi berisi hal yang cukup diatur sekali.
 
 Panel menyesuaikan ukuran. Kalau sempit, nama kamera disingkat dan tombol layar jadi ikon. Kalau dipasang melebar di bawah OBS, kamera dan layar tampil berdampingan. Arahkan mouse ke kamera atau layar untuk melihat rinciannya.
 
@@ -109,6 +112,32 @@ Untuk podcast atau tanya jawab. Klik ikon gerigi, lalu tab **Podcast**.
 - Samakan volume semua mic. Suara yang jauh lebih pelan dianggap bocoran dari mic sebelah.
 - Kalau kamu memilih scene sendiri, otomatisnya berhenti.
 
+## Remot HP
+
+HP jadi switcher dan remot plugin ini. Halamannya dibuka di browser HP, jadi tidak ada yang perlu dipasang.
+
+<img src="docs/remot.png" width="860" alt="Remot di HP: Switcher dengan gambar tayangan, Mode Studio, Layar, dan Suara">
+
+1. Klik ikon HP di panel, lalu nyalakan sakelarnya. Sekali saja di awal, jalankan juga `IZINKAN-HP.cmd` dan pilih **Ya**, supaya Windows Firewall tidak memblokir HP.
+2. Sambungkan HP ke WiFi yang sama dengan laptop. WiFi tanpa internet juga bisa.
+3. Scan kode QR dengan kamera HP. Kalau tidak bisa scan, buka alamat yang tertulis di jendela itu, lalu masukkan PIN.
+
+| Halaman | Isinya |
+|---|---|
+| Switcher | Gambar scene yang tayang, tombol scene, transisi, Mode Studio, scene otomatis, bisukan mic, dan rekam. Untuk berhenti merekam, tahan tombolnya, supaya tidak terhenti karena tersentuh. |
+| Layar | Pilih scene untuk proyektor dan layar lain, lalu tampilkan atau tutup. |
+| Suara | Volume, preset, ampli, dan gema tiap mic. |
+
+- **Lewat kabel USB (Android):** colok HP ke laptop, nyalakan **USB tethering** di HP, lalu pilih **Kabel USB** di kotak Jaringan. Untuk iPhone, pakai WiFi.
+- Beberapa HP atau tablet bisa tersambung bersamaan.
+- Kalau sambungan putus, HP menyambung lagi sendiri. OBS tetap jalan seperti biasa.
+- **Lihat tayangan** menampilkan gambar scene yang sedang tayang, sekitar 10 gambar per detik, tanpa suara. Ketuk gambarnya untuk memperbesar.
+- **Mode Studio** menampilkan dua gambar: scene yang disiapkan dan yang sedang tayang. Ketuk scene untuk menyiapkannya, lalu tekan **Tayangkan**. Mode Studio di OBS ikut menyala.
+- Kalau laptop mulai kewalahan, gambar di HP turun ke satu per detik supaya rekaman didahulukan. Matikan **Lihat tayangan** kalau tidak dipakai.
+- **Ganti kode** memutus semua HP dan membuat kode baru.
+- Sambungannya tidak dienkripsi. Pakai WiFi atau hotspot yang ada kata sandinya, bukan WiFi umum.
+- HP tidak bisa membuka halamannya? Jalankan `IZINKAN-HP.cmd`, lalu pastikan jaringan yang dipilih sama dengan jaringan HP. Sebagian WiFi melarang perangkat saling terhubung; kalau begitu, pakai hotspot HP atau kabel USB.
+
 ## Pengaturan rekaman
 
 Klik ikon gerigi, lalu tab **Rekam**.
@@ -146,7 +175,7 @@ OBS Studio juga harus terpasang, tapi tidak perlu di-build. Lalu jalankan di Pow
 .\package.ps1
 ```
 
-`build.ps1` menghasilkan `build\el-qurra-studio.dll`. `package.ps1` mengisi folder `Windows` dengan hasilnya. Kalau OBS tidak ada di `C:\Program Files\obs-studio`, tambahkan `-ObsInstall "<folder OBS>"`.
+`build.ps1` menghasilkan `build\el-qurra-studio.dll`. `package.ps1` mengisi folder `el-qurra-studio` dengan hasilnya. Kalau OBS tidak ada di `C:\Program Files\obs-studio`, tambahkan `-ObsInstall "<folder OBS>"`.
 
 ### Isi source
 
@@ -160,6 +189,10 @@ OBS Studio juga harus terpasang, tapi tidak perlu di-build. Lalu jalankan di Pow
 | `src/voice-fx`, `src/voice-filter` | Pengolah suara dan filternya |
 | `src/preset-store` | Preset buatan sendiri |
 | `src/auto-switch`, `src/talk-switch` | Ganti scene otomatis |
+| `src/remote-server`, `src/remote-control` | Server remot dan perintahnya |
+| `src/live-view` | Gambar tayangan untuk HP |
+| `src/remote-window`, `src/qr.hpp` | Jendela Remot HP dan kode QR |
+| `data/remote` | Halaman yang dibuka di HP |
 | `src/config-manager` | Pengaturan, disimpan di koleksi scene |
 
 `CMakeLists.txt` juga punya jalur Linux, tapi belum pernah dicoba.

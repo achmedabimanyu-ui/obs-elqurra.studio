@@ -18,4 +18,5 @@ if errorlevel 1 (
 )
 echo El Qurra Studio sudah terpasang. Buka OBS, panelnya muncul di sisi kanan.
 echo Kalau tertutup, buka lagi lewat menu Docks ^> El Qurra Studio.
+echo Mau pakai HP sebagai remot? Jalankan juga IZINKAN-HP.cmd, cukup sekali.
 pause

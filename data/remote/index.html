@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="%LANG%">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1015">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="El Qurra">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" href="/app.webmanifest">
+<title>El Qurra Studio</title>
+<style>
+:root {
+	--back: #0E1015; --panel: #171A22; --key: #222733; --keytop: #2B3140; --line: rgba(255,255,255,.08);
+	--ink: #F3F5F9; --dim: #A0A9BB; --teal: #34D3B4; --live: #F0323C; --livetop: #FF5A5F; --amber: #F5B94A;
+	--amp: #FFA94A; --room: #B794FF; --gap: 10px;
+	color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+	background: var(--back); color: var(--ink); font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	display: grid; grid-template: auto 1fr auto / 1fr; height: 100dvh; overflow: hidden;
+	user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none;
+	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+button, select, input { font: inherit; color: inherit; border: 0; background: none; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+[hidden] { display: none !important; }
+svg { display: block; fill: currentColor; }
+h2 { font-size: 15px; font-weight: 650; }
+.dim { color: var(--dim); font-size: 13px; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Kepala */
+header { display: flex; align-items: center; gap: 10px; padding: 10px 14px 8px; min-height: 52px; }
+#dot { width: 9px; height: 9px; border-radius: 50%; background: var(--teal); flex: none; }
+.off #dot { background: var(--amber); }
+#title { font-weight: 700; font-size: 16px; }
+#place { flex: 1; min-width: 0; }
+.badge { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; font-weight: 650; font-size: 13px;
+	font-variant-numeric: tabular-nums; background: rgba(240,50,60,.18); color: #FF9A9D; }
+.badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--livetop); }
+.icon { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: var(--dim); background: var(--panel); flex: none; }
+
+/* Halaman */
+main { min-height: 0; position: relative; }
+.page { position: absolute; inset: 0; padding: 2px 14px 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #39404F transparent; display: none; }
+.page.on { display: flex; flex-direction: column; gap: 12px; }
+.off main, .off nav { opacity: .4; pointer-events: none; }
+.scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px; flex: none; }
+.scroll::-webkit-scrollbar { display: none; }
+
+/* Pilihan transisi dan otomatis */
+#row { display: flex; gap: 10px; flex: none; }
+.seg { display: flex; background: var(--panel); border-radius: 12px; padding: 3px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.seg button { flex: 1 0 auto; min-height: 38px; padding: 0 14px; border-radius: 9px; color: var(--dim); font-weight: 600; font-size: 14px; }
+.seg button.on { background: var(--keytop); color: var(--ink); }
+.pill { min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--panel); color: var(--ink); font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.pill i { width: 8px; height: 8px; border-radius: 50%; background: #566075; }
+.pill.on { background: var(--teal); color: #06281F; }
+.pill.on i { background: #06281F; }
+
+/* Tombol scene: kap lampu yang menyala dari dalam */
+#keys { flex: 1 1 0; min-height: 190px; overflow-y: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px 6px; display: grid; grid-template-columns: repeat(var(--tall, 2), minmax(0, 1fr)); grid-auto-rows: minmax(86px, 1fr); gap: var(--gap); align-content: start; }
+.key {
+	position: relative; border-radius: 16px; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; justify-content: space-between;
+	background: linear-gradient(180deg, var(--keytop), var(--key) 42%); box-shadow: inset 0 1px 0 rgba(255,255,255,.09), inset 0 -3px 0 rgba(0,0,0,.28), 0 1px 2px rgba(0,0,0,.5);
+	transition: transform .08s ease-out;
+}
+.key:active { transform: translateY(2px) scale(.985); }
+.key .top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 650; color: var(--dim); min-height: 22px; font-variant-numeric: tabular-nums; }
+.key b { font-size: 18px; line-height: 1.2; font-weight: 680; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.key .tag { display: none; padding: 2px 9px; border-radius: 99px; background: rgba(0,0,0,.28); color: #fff; font-size: 12px; }
+.key.wait { box-shadow: inset 0 0 0 2px var(--amber), inset 0 -3px 0 rgba(0,0,0,.28); }
+.key.on { background: radial-gradient(120% 130% at 50% 20%, var(--livetop), var(--live) 58%, #C91F2A);
+	box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.22), 0 0 26px rgba(240,50,60,.38); }
+.key.on .top { color: rgba(255,255,255,.9); }
+.key.on .tag { display: block; }
+
+.key.next { background: linear-gradient(180deg, #1F4A47, #1A3536 42%); box-shadow: inset 0 0 0 2px var(--teal), inset 0 -3px 0 rgba(0,0,0,.28); }
+.key.next .top { color: #A9E9DB; }
+.key.next .tag { display: block; background: var(--teal); color: #06281F; }
+
+/* Tayangan: gambar on air, dan scene yang disiapkan di Mode Studio */
+#tools { display: flex; gap: 10px; flex: none; }
+#tools .pill { flex: 1; justify-content: center; }
+#tools .pill.on { background: rgba(52,211,180,.16); color: var(--ink); box-shadow: inset 0 0 0 2px var(--teal); }
+#tools .pill.on i { background: var(--teal); }
+#stage { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+#mon { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--gap); flex: none; }
+.mon { position: relative; padding: 0; border-radius: 12px; overflow: hidden; background: #000; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--tone); margin: 2px; }
+.mon canvas { display: block; width: 100%; max-height: 34vh; object-fit: contain; }
+.mon span { position: absolute; left: 7px; top: 7px; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 650; background: var(--tone); color: var(--on); }
+.mon.big { position: fixed; inset: 0; z-index: 4; margin: 0; border-radius: 0; box-shadow: none; }
+.mon.big canvas { height: 100%; max-height: none; }
+.mon.big span { left: calc(14px + env(safe-area-inset-left)); top: calc(14px + env(safe-area-inset-top)); }
+#take { flex: none; min-height: 58px; border-radius: 16px; background: var(--teal); color: #06281F; font-weight: 700; font-size: 17px; line-height: 1.2; padding: 6px 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.18); transition: transform .08s ease-out; }
+#take:active { transform: translateY(2px) scale(.99); }
+#take small { display: block; font-size: 13px; font-weight: 600; }
+#take:disabled { background: var(--panel); color: var(--dim); box-shadow: none; }
+
+/* Mic ringkas */
+.mic { position: relative; flex: 1 0 112px; max-width: 220px; min-height: 52px; border-radius: 13px; background: var(--panel); padding: 8px 12px 13px; display: flex; align-items: center; gap: 8px; text-align: left; font-weight: 600; font-size: 14px; }
+.mic svg { width: 18px; height: 18px; flex: none; color: var(--teal); }
+.mic.mute { background: rgba(240,50,60,.17); color: #FF9A9D; }
+.mic.mute svg { color: #FF7B7F; }
+.mic.sel { box-shadow: inset 0 0 0 2px var(--teal); }
+.mic .bar { position: absolute; left: 12px; right: 12px; bottom: 7px; }
+.bar { height: 3px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; }
+.bar i { display: block; height: 100%; clip-path: inset(0 100% 0 0); transition: clip-path .1s linear;
+	background: linear-gradient(90deg, var(--teal) 70%, var(--amber) 88%, var(--live)); }
+
+/* Rekam */
+#deck { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); flex: none; }
+.rec { position: relative; overflow: hidden; min-height: 62px; border-radius: 16px; padding: 8px 14px; display: flex; align-items: center; gap: 11px; text-align: left;
+	background: linear-gradient(180deg, var(--keytop), var(--key) 42%); box-shadow: inset 0 1px 0 rgba(255,255,255,.09), inset 0 -3px 0 rgba(0,0,0,.28); }
+.rec > * { position: relative; }
+.rec > i { width: 18px; height: 18px; border-radius: 50%; background: var(--livetop); flex: none; transition: border-radius .15s; }
+.rec span { min-width: 0; }
+.rec b { display: block; font-weight: 650; font-size: 15px; font-variant-numeric: tabular-nums; }
+.rec small { display: block; color: var(--dim); font-size: 12px; }
+.rec.on { background: #3A171C; box-shadow: inset 0 0 0 2px var(--live); }
+.rec.on > i { border-radius: 4px; }
+.rec.on small { color: #FFB3B5; }
+.rec::before { content: ""; position: absolute; inset: 0; background: var(--live); transform: scaleX(0); transform-origin: 0 50%; }
+.rec.hold::before { transform: scaleX(1); transition: transform .7s linear; }
+.rec:disabled { opacity: .45; }
+
+/* Layar */
+.card { background: var(--panel); border-radius: 16px; padding: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; flex: none; }
+.out .head { display: flex; gap: 14px; align-items: center; }
+.tv { width: 104px; aspect-ratio: 16/9; border-radius: 7px; border: 2px solid #39404F; background: #08090C; display: grid; place-items: center; padding: 4px 6px; flex: none; position: relative; margin-bottom: 7px; }
+.tv::after { content: ""; position: absolute; left: 34%; right: 34%; bottom: -8px; height: 4px; border-radius: 0 0 4px 4px; background: #39404F; }
+.tv span { font-size: 11px; font-weight: 600; line-height: 1.2; text-align: center; color: #5D677A; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.out.on .tv { border-color: var(--livetop); background: radial-gradient(circle at 50% 30%, #5B1B22, #2A0E13); box-shadow: 0 0 22px rgba(240,50,60,.35); }
+.out.on .tv::after { background: var(--livetop); }
+.out.on .tv span { color: #fff; }
+.out .what { min-width: 0; flex: 1; }
+.out .what strong { font-size: 17px; font-weight: 680; display: block; }
+.out .do { display: flex; gap: 10px; }
+.pick { position: relative; flex: 1; min-width: 0; }
+.pick select { width: 100%; min-height: 48px; border-radius: 12px; background: var(--key); padding: 0 36px 0 14px; appearance: none; -webkit-appearance: none; text-overflow: ellipsis; font-weight: 600; }
+.pick::after { content: ""; position: absolute; right: 16px; top: 19px; width: 7px; height: 7px; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }
+.show { min-width: 116px; min-height: 48px; border-radius: 12px; background: var(--teal); color: #06281F; font-weight: 700; }
+.out.on .show { background: transparent; box-shadow: inset 0 0 0 2px var(--livetop); color: #FFB3B5; }
+
+/* Suara */
+.line { display: flex; align-items: center; gap: 12px; }
+.line > :first-child { flex: 1; min-width: 0; }
+.mutebig { min-height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 700; background: var(--key); display: flex; gap: 8px; align-items: center; }
+.mutebig svg { width: 18px; height: 18px; color: var(--teal); }
+.mutebig.on { background: var(--live); color: #fff; }
+.mutebig.on svg { color: #fff; }
+.slider { --v: 0; --tone: var(--teal); position: relative; touch-action: pan-y; cursor: ew-resize; border-radius: 10px; }
+.slider .cap { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; }
+.slider .cap output { color: var(--dim); font-variant-numeric: tabular-nums; }
+.slider .track { height: 34px; position: relative; }
+.slider .track::before, .slider .track::after { content: ""; position: absolute; top: 13px; height: 8px; border-radius: 4px; }
+.slider .track::before { left: 0; right: 0; background: rgba(255,255,255,.11); }
+.slider .track::after { left: 0; width: calc(var(--v) * 100%); background: var(--tone); }
+.slider .track i { position: absolute; z-index: 1; top: 4px; width: 26px; height: 26px; border-radius: 50%; left: calc(var(--v) * (100% - 26px));
+	background: linear-gradient(180deg, #fff, #D5DAE4); box-shadow: 0 2px 6px rgba(0,0,0,.5); transition: scale .12s; }
+.slider.drag .track i { scale: 1.18; }
+.slider.idle { opacity: .4; pointer-events: none; }
+#presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.preset { min-height: 50px; border-radius: 12px; background: var(--key); padding: 8px 12px; text-align: left; font-weight: 600; font-size: 14px; line-height: 1.2; }
+.preset small { display: block; font-weight: 500; font-size: 12px; color: var(--dim); }
+.preset.on { background: rgba(52,211,180,.16); box-shadow: inset 0 0 0 2px var(--teal); }
+.link { color: var(--teal); font-weight: 600; min-height: 32px; padding: 0 2px; }
+.link:disabled { visibility: hidden; }
+.switch { width: 54px; height: 32px; border-radius: 16px; background: #3A4150; position: relative; flex: none; transition: background .15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch.on { background: var(--tone, var(--teal)); }
+.switch.on::after { transform: translateX(22px); }
+
+/* Navigasi */
+nav { display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 14px 8px; gap: 6px; border-top: 1px solid var(--line); }
+nav button { min-height: 52px; border-radius: 13px; color: var(--dim); font-size: 12px; font-weight: 650; display: grid; justify-items: center; align-content: center; gap: 3px; position: relative; }
+nav svg { width: 23px; height: 23px; }
+nav button.on { color: var(--ink); background: var(--panel); }
+nav button.lit::after { content: ""; position: absolute; top: 7px; left: calc(50% + 12px); width: 8px; height: 8px; border-radius: 50%; background: var(--livetop); }
+
+/* Pesan, putus, PIN */
+#toast { position: fixed; left: 14px; right: 14px; top: calc(8px + env(safe-area-inset-top)); margin: auto; max-width: 460px; padding: 13px 16px; border-radius: 13px; background: #323A4A; font-size: 14px; font-weight: 550;
+	box-shadow: 0 10px 30px rgba(0,0,0,.5); opacity: 0; translate: 0 -12px; pointer-events: none; transition: opacity .18s, translate .18s; white-space: pre-line; z-index: 5; }
+#toast.on { opacity: 1; translate: 0 0; }
+#toast.bad { background: #6B1F27; }
+#lost { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(320px, calc(100% - 40px)); background: #262C39; border-radius: 18px; padding: 22px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.6); z-index: 6; }
+#lost strong, #pair strong { display: block; font-size: 18px; margin-bottom: 6px; }
+#pair { position: fixed; inset: 0; background: var(--back); z-index: 7; display: grid; place-items: center; padding: 24px; }
+#pair form { width: min(340px, 100%); display: grid; gap: 14px; text-align: center; justify-items: center; }
+#pair img { width: 76px; height: 76px; border-radius: 18px; }
+#pin { width: 100%; height: 68px; border-radius: 16px; background: var(--panel); text-align: center; font-size: 32px; font-weight: 650; letter-spacing: .22em; padding-left: .22em; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+#pinerr { color: #FF9A9D; min-height: 20px; font-size: 14px; }
+
+/* HP direbahkan */
+@media (orientation: landscape) and (max-height: 540px) {
+	body { grid-template: auto 1fr / 74px 1fr; }
+	header { grid-column: 2; min-height: 40px; padding: 6px 14px 4px; }
+	nav { grid-row: 1 / 3; grid-column: 1; grid-template: repeat(3, 1fr) / 1fr; border: 0; border-right: 1px solid var(--line); padding: 8px; }
+	main { grid-column: 2; }
+	#p0.on { display: grid; grid-template: auto auto auto 1fr / minmax(0, 1fr) 264px; column-gap: 14px; }
+	#p0 #stage { grid-row: 1 / 5; grid-column: 1; height: 100%; gap: 8px; }
+	#p0 #keys { grid-template-columns: repeat(var(--wide, 3), minmax(0, 1fr)); min-height: 0; margin: 0 0 0 -14px; padding: 2px 0 6px 14px; }
+	#p0 .watching #keys, #p0 .studio #keys { grid-auto-rows: minmax(55px, 1fr); gap: 8px; }
+	#p0 .watching .key { padding: 4px 12px 8px; }
+	#p0 .watching .key b { font-size: 16px; -webkit-line-clamp: 1; }
+	.mon canvas { max-height: 36vh; }
+	#take { min-height: 42px; font-size: 15px; }
+	#take small { display: inline; margin-left: 8px; }
+	#p0 #row, #p0 #tools, #p0 #quick, #p0 #deck { grid-column: 2; }
+	#p0 #row, #p0 #tools, #p0 #deck { gap: 8px; }
+	#tools .pill { padding: 0 8px; font-size: 13px; }
+	#p0 #quick { margin: 0; padding: 2px 0; }
+	#p0 #deck { align-self: end; grid-template-columns: 1fr; }
+	#p1.on { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-content: start; }
+}
+/* Tablet: semua halaman sekaligus */
+@media (min-width: 1000px) and (min-height: 541px) {
+	nav { display: none; }
+	main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.05fr) minmax(0, 1fr); gap: 4px; }
+	.page { position: static; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+	#keys { grid-template-columns: repeat(var(--wide, 3), minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } .rec.hold::before { transition-duration: .7s !important; } }
+</style>
+</head>
+<body class="off">
+<header>
+	<i id="dot"></i>
+	<div id="place"><div id="title" class="cut">El Qurra Studio</div></div>
+	<div id="clock" class="badge" hidden></div>
+	<button id="full" class="icon" hidden><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 9V4h5v2.4H6.4V9zm11-5h5v5h-2.4V6.4H15zM4 15h2.4v2.6H9V20H4zm13.6 0H20v5h-5v-2.4h2.6z"/></svg></button>
+</header>
+<main>
+	<section class="page" id="p0">
+		<div id="row"><div class="seg" id="trans" role="group"></div><button class="pill" id="auto"><i></i><span></span></button></div>
+		<div id="tools"><button class="pill" id="watch"><i></i><span></span></button><button class="pill" id="studio"><i></i><span></span></button></div>
+		<div id="stage"><div id="mon" hidden></div><button id="take" hidden><span></span><small></small></button><div id="keys"></div></div>
+		<div class="scroll" id="quick"></div>
+		<div id="deck"></div>
+	</section>
+	<section class="page" id="p1"></section>
+	<section class="page" id="p2">
+		<div class="scroll" id="mics"></div>
+		<div id="micpanel" style="display:grid;gap:12px"></div>
+		<p class="dim" id="nomic" hidden></p>
+	</section>
+</main>
+<nav></nav>
+<div id="toast" role="status"></div>
+<div id="lost" hidden><strong></strong><div class="dim"></div></div>
+<div id="pair" hidden><form autocomplete="off">
+	<img src="/icon.png" alt="">
+	<div><strong></strong><div class="dim"></div></div>
+	<input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6">
+	<div id="pinerr" role="alert"></div>
+</form></div>
+<script>
+'use strict';
+const S = {
+	id: { live: 'Tayang', auto: 'Otomatis', autoOn: 'Ikut yang bicara', recObs: 'Rekam OBS', recCam: 'Rekam kamera', full: 'satu file utuh', each: n => `${n} file terpisah`,
+		pickCam: 'pilih di laptop', hold: 'tahan untuk stop', holdTip: 'Tahan tombolnya sebentar untuk berhenti merekam.', saving: 'Menyimpan…', show: 'Tampilkan', close: 'Tutup', scene: 'Scene',
+		nav: ['Switcher', 'Layar', 'Suara'], mute: 'Bisukan', muted: 'Dibisukan', volume: 'Volume', preset: 'Preset suara', reset: 'Kembalikan', mine: 'buatan sendiri', edited: 'diubah',
+		amp: 'Ampli', drive: 'Tebal', room: 'Gema', wet: 'Banyaknya gema', decay: 'Panjang gema', noMic: 'Belum ada mic atau source audio di OBS.', idleMic: 'Tidak ada di scene yang sedang tayang',
+		lost: 'Sambungan terputus', lostTip: 'Mencoba menyambung lagi. Pastikan OBS terbuka dan HP masih di jaringan yang sama.', pair: 'Masukkan PIN', pairTip: 'PIN ada di OBS, di jendela Remot HP. Atau scan kode QR di sana.',
+		bad: 'PIN salah. Coba lagi.', wait: 'Terlalu sering salah. Tunggu satu menit.', noNet: 'Laptop tidak terjangkau.', fullscreen: 'Layar penuh', seconds: 'dtk', transition: 'Transisi', watch: 'Lihat tayangan', studio: 'Mode Studio', ready: 'Siap', take: 'Tayangkan', pickNext: 'Ketuk scene yang mau disiapkan', enlarge: 'Perbesar', noStart: 'OBS tidak mulai merekam. Cek pesan di laptop.' },
+	en: { live: 'Live', auto: 'Auto', autoOn: 'Following speaker', recObs: 'Record OBS', recCam: 'Record cameras', full: 'one full file', each: n => `${n} separate file${n > 1 ? 's' : ''}`,
+		pickCam: 'pick on computer', hold: 'hold to stop', holdTip: 'Hold the button for a moment to stop recording.', saving: 'Saving…', show: 'Show', close: 'Close', scene: 'Scene',
+		nav: ['Switcher', 'Screens', 'Sound'], mute: 'Mute', muted: 'Muted', volume: 'Volume', preset: 'Sound preset', reset: 'Restore', mine: 'your preset', edited: 'edited',
+		amp: 'Amp', drive: 'Drive', room: 'Reverb', wet: 'Reverb amount', decay: 'Reverb length', noMic: 'OBS has no microphone or audio source yet.', idleMic: 'Not in the scene that is live',
+		lost: 'Connection lost', lostTip: 'Trying to reconnect. Make sure OBS is open and the phone is still on the same network.', pair: 'Enter the PIN', pairTip: 'The PIN is in OBS, in the Phone remote window. Or scan the QR code there.',
+		bad: 'Wrong PIN. Try again.', wait: 'Too many wrong tries. Wait one minute.', noNet: 'The computer cannot be reached.', fullscreen: 'Full screen', seconds: 's', transition: 'Transition', watch: 'View on air', studio: 'Studio Mode', ready: 'Ready', take: 'Go live', pickNext: 'Tap the scene to get ready', enlarge: 'Enlarge', noStart: 'OBS did not start recording. Check the message on the computer.' },
+}[document.documentElement.lang] || {};
+const $ = id => document.getElementById(id);
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms || 12); } catch {} };
+const memory = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const ICON = {
+	mic: 'M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm7-4h-2.2a4.8 4.8 0 0 1-9.6 0H5a7 7 0 0 0 5.9 6.9V21h2.2v-3.1A7 7 0 0 0 19 11z',
+	mute: 'M3.4 2 2 3.4l6 6V11a4 4 0 0 0 5.6 3.7l1.7 1.7A4.8 4.8 0 0 1 7.2 11H5a7 7 0 0 0 5.9 6.9V21h2.2v-3.1c1.4-.2 2.6-.7 3.6-1.5l3.9 4L22 19zM16 11V6a4 4 0 0 0-7.7-1.5zm3 0h-2.2c0 .6-.1 1.200-.3 1.700l1.600 1.600c.6-1 .9-2.100.9-3.300z',
+	nav0: 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z',
+	nav1: 'M3 5h18v11H3zm2 2v7h14V7zm3 11h8v2H8z',
+	nav2: 'M5 3h2v7H5zm0 14h2v4H5zm-2-6h6v5H3zm8-8h2v3h-2zm0 10h2v8h-2zm-2-6h6v5H9zm8-4h2v9h-2zm0 16h2v2h-2zm-2-6h6v5h-6z',
+};
+function icon(name) {
+	const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
+	s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICON[name]); s.append(p);
+	s.set = n => p.setAttribute('d', ICON[n]);
+	return s;
+}
+/* Semua nama dari OBS masuk lewat textContent, tidak pernah sebagai HTML. */
+function el(tag, cls, ...kids) { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; }
+const text = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+const flag = (n, c, on) => n.classList.toggle(c, !!on);
+const time = s => [s / 3600, s / 60 % 60, s % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':');
+
+/* Daftar yang hanya mengubah bagian yang berubah, jadi tombol yang sedang ditekan tidak hilang. */
+function list(box, items, id, make) {
+	const old = box.known || new Map(), now = new Map();
+	items.forEach((it, i) => {
+		const k = id(it, i), n = old.get(k) || make(it, i);
+		now.set(k, n);
+		if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null);
+		n.show(it, i);
+	});
+	for (const [k, n] of old) if (!now.has(k)) n.remove();
+	box.known = now;
+}
+
+/* ---- sambungan ---- */
+let key = location.hash.slice(1) || memory.get('key') || '', state = null, seen = 0, stream = null;
+if (location.hash) { memory.set('key', key); history.replaceState(null, '', '/'); }
+addEventListener('hashchange', () => location.reload()); /* scan ulang saat halaman masih terbuka */
+
+function online(on) {
+	flag(document.body, 'off', !on);
+	$('lost').hidden = on || !state || !$('pair').hidden;
+}
+async function connect() {
+	for (;;) {
+		if (!key) await askPin();
+		try {
+			stream = new AbortController();
+			seen = Date.now();
+			const r = await fetch('/live', { headers: { 'X-Key': key }, signal: stream.signal, cache: 'no-store' });
+			if (r.status === 401) { key = ''; memory.set('key', ''); continue; }
+			const reader = r.body.getReader(), decoder = new TextDecoder();
+			for (let rest = ''; ;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				seen = Date.now();
+				rest += decoder.decode(value, { stream: true });
+				const lines = rest.split('\n');
+				rest = lines.pop();
+				for (const l of lines) if (l) receive(JSON.parse(l));
+			}
+		} catch {}
+		online(false);
+		$('lost').hidden = !$('pair').hidden;
+		await new Promise(f => setTimeout(f, 700));
+	}
+}
+setInterval(() => { if (stream && Date.now() - seen > 5000) stream.abort(); }, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && stream && Date.now() - seen > 2500) stream.abort(); });
+
+/* Perintah dikirim berurutan. Untuk geseran, yang belum terkirim diganti nilai terbaru. */
+const queue = [];
+let sending = false;
+async function send(command, slot) {
+	const same = slot && queue.find(q => q.slot === slot);
+	if (same) same.command = command; else queue.push({ command, slot });
+	if (sending) return;
+	sending = true;
+	while (queue.length) {
+		const q = queue.shift(), stop = new AbortController(), timer = setTimeout(() => stop.abort(), 4000);
+		try {
+			await fetch('/do', { method: 'POST', headers: { 'X-Key': key }, body: JSON.stringify(q.command), signal: stop.signal });
+		} catch { queue.length = 0; if (stream) stream.abort(); }
+		clearTimeout(timer);
+	}
+	sending = false;
+}
+
+function askPin() {
+	const box = $('pair'), pin = $('pin'), err = $('pinerr');
+	box.hidden = false; $('lost').hidden = true; pin.value = ''; pin.focus();
+	return new Promise(done => {
+		pin.oninput = async () => {
+			pin.value = pin.value.replace(/\D/g, '').slice(0, 6);
+			if (pin.value.length < 6) { if (pin.value) text(err, ''); return; }
+			try {
+				const r = await fetch('/pair', { method: 'POST', body: JSON.stringify({ pin: pin.value }) });
+				if (r.ok) {
+					key = (await r.json()).key; memory.set('key', key);
+					text(err, ''); pin.blur(); box.hidden = true; done();
+					return;
+				}
+				text(err, r.status === 429 ? S.wait : S.bad);
+			} catch { text(err, S.noNet); }
+			pin.value = '';
+		};
+		box.firstElementChild.onsubmit = e => e.preventDefault();
+	});
+}
+
+/* ---- pesan ---- */
+let toastTimer, lastMessage = null;
+function toast(message, bad) {
+	const t = $('toast');
+	text(t, message); flag(t, 'bad', bad); flag(t, 'on', true);
+	clearTimeout(toastTimer);
+	toastTimer = setTimeout(() => flag(t, 'on', false), bad ? 7000 : 3500);
+}
+
+/* ---- bagian yang dipakai ulang ---- */
+/* Geser untuk mengubah. Sentuhan saja tidak melompatkan nilai, supaya suara tidak tiba-tiba keras. */
+function slider(label, tone, format, onMove) {
+	const cap = el('span', '', label), out = el('output'), track = el('div', 'track', el('i')), n = el('div', 'slider', el('div', 'cap', cap, out), track);
+	n.style.setProperty('--tone', tone);
+	n.tabIndex = 0; n.setAttribute('role', 'slider'); n.setAttribute('aria-label', label); n.setAttribute('aria-valuemin', 0); n.setAttribute('aria-valuemax', 100);
+	let v = 0, from = null, busyTill = 0;
+	const paint = () => { n.style.setProperty('--v', v); text(out, format(v)); n.setAttribute('aria-valuenow', Math.round(v * 100)); n.setAttribute('aria-valuetext', format(v)); };
+	const move = to => { to = Math.min(1, Math.max(0, to)); busyTill = Date.now() + 700; if (to === v) return; v = to; paint(); onMove(v); };
+	n.onpointerdown = e => { from = { x: e.clientX, v }; n.setPointerCapture(e.pointerId); flag(n, 'drag', true); };
+	n.onpointermove = e => { if (from) move(from.v + (e.clientX - from.x) / (track.clientWidth - 26)); };
+	n.onpointerup = n.onpointercancel = () => { from = null; flag(n, 'drag', false); };
+	n.onkeydown = e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); move(v + d * .02); } };
+	n.show = (to, enabled = true) => { flag(n, 'idle', !enabled); if (!from && Date.now() > busyTill) { v = to; paint(); } };
+	return n;
+}
+function toggle(tone, name, onChange) {
+	const n = el('button', 'switch');
+	n.setAttribute('role', 'switch'); n.setAttribute('aria-label', name); n.style.setProperty('--tone', tone);
+	n.onclick = () => { buzz(); const on = !n.classList.contains('on'); flag(n, 'on', on); onChange(on); };
+	n.show = on => { flag(n, 'on', on); n.setAttribute('aria-checked', !!on); };
+	return n;
+}
+function meter() { const i = el('i'), n = el('div', 'bar', i); n.set = db => { i.style.clipPath = `inset(0 ${Math.min(100, -db / .6)}% 0 0)`; }; return n; }
+
+/* ---- halaman 1: switcher ---- */
+let waiting = null;
+function sceneKey(first) {
+	const no = el('span'), tag = el('span', 'tag', S.live), name = el('b'), n = el('button', 'key', el('span', 'top', no, tag), name);
+	n.onclick = () => {
+		if ((state.studio ? state.next : state.scene) === first.id) return;
+		buzz(18); waiting = first.id; showScenes();
+		send({ a: 'scene', id: first.id });
+		setTimeout(() => { if (waiting === first.id) { waiting = null; showScenes(); } }, 2500);
+	};
+	n.show = (s, i) => {
+		text(no, String(i + 1)); text(name, s.name);
+		const on = s.id === state.scene, next = !on && state.studio && s.id === state.next;
+		flag(n, 'on', on); flag(n, 'next', next); flag(n, 'wait', s.id === waiting); text(tag, next ? S.ready : S.live);
+		n.setAttribute('aria-pressed', on);
+	};
+	return n;
+}
+function showScenes() {
+	if (waiting === (state.studio ? state.next : state.scene)) waiting = null;
+	const n = state.scenes.length;
+	$('keys').style.setProperty('--tall', n < 4 ? 1 : n < 13 ? 2 : 3);
+	$('keys').style.setProperty('--wide', n < 5 ? Math.min(n, 2) : n < 10 ? 3 : 4);
+	list($('keys'), state.scenes, s => s.id, sceneKey);
+}
+function transitionButton(name) {
+	const n = el('button', '', name);
+	n.onclick = () => { buzz(); send({ a: 'trans', name }); };
+	n.show = () => { flag(n, 'on', name === state.tran); n.setAttribute('aria-pressed', name === state.tran); };
+	return n;
+}
+
+/* ---- tayangan ---- */
+let watching = memory.get('watch') === '1', big = null;
+const monitors = [[S.live, 'var(--live)', '#fff'], [S.ready, 'var(--teal)', '#06281F']].map(([name, tone, on]) => {
+	const canvas = el('canvas'), n = el('button', 'mon', canvas, el('span', '', name));
+	canvas.width = 640; canvas.height = 360;
+	n.style.setProperty('--tone', tone); n.style.setProperty('--on', on);
+	n.setAttribute('aria-label', `${name}, ${S.enlarge}`);
+	n.onclick = () => { big = big === n ? null : n; showStage(); };
+	n.draw = image => { if (canvas.width !== image.width || canvas.height !== image.height) { canvas.width = image.width; canvas.height = image.height; } canvas.getContext('2d').drawImage(image, 0, 0); };
+	n.clear = () => canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+	return n;
+});
+$('mon').append(monitors[1], monitors[0]);
+const wanted = i => watching && state && (!i || state.studio) && !document.hidden && $('p0').offsetWidth && !document.body.classList.contains('off');
+/* Satu gambar diminta setelah gambar sebelumnya tampil, jadi yang terlihat selalu yang terbaru. */
+async function watch(i) {
+	for (let last = 0, had = false; ;) {
+		if (!wanted(i)) { if (had) { monitors[i].clear(); had = false; } await new Promise(f => setTimeout(f, 150)); continue; }
+		const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 4000);
+		try {
+			const r = await fetch(`/frame/${i}/${last}`, { headers: { 'X-Key': key }, signal: stop.signal, cache: 'no-store' });
+			if (!r.ok) throw 0;
+			const image = await createImageBitmap(await r.blob());
+			last = +r.headers.get('X-Frame'); had = true;
+			monitors[i].draw(image); image.close();
+		} catch { await new Promise(f => setTimeout(f, 300)); }
+		clearTimeout(timer);
+	}
+}
+function showStage() {
+	const studio = state.studio, next = state.scenes.find(s => s.id === state.next), ready = next && state.next !== state.scene;
+	for (const [n, on] of [[$('watch'), watching], [$('studio'), studio]]) { flag(n, 'on', on); n.setAttribute('aria-pressed', on); }
+	$('mon').hidden = !watching; monitors[1].hidden = !studio;
+	if (!watching || (big === monitors[1] && !studio)) big = null;
+	for (const n of monitors) flag(n, 'big', n === big);
+	flag($('stage'), 'watching', watching); flag($('stage'), 'studio', studio);
+	$('take').hidden = !studio; $('take').disabled = !ready;
+	text($('take').firstElementChild, S.take); text($('take').lastElementChild, ready ? next.name : S.pickNext);
+}
+$('watch').onclick = () => { buzz(); watching = !watching; memory.set('watch', watching ? '1' : ''); showStage(); };
+$('studio').onclick = () => {
+	buzz(18);
+	const on = !state.studio;
+	if (on && !watching) { watching = true; memory.set('watch', '1'); }
+	send({ a: 'studio', on });
+};
+let took = 0;
+$('take').onclick = () => { if (Date.now() - took < 600) return; took = Date.now(); buzz(30); send({ a: 'take' }); }; /* pencet dua kali tidak menukar balik */
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && big) { big = null; showStage(); } });
+
+$('auto').onclick = () => { buzz(); send({ a: 'auto', on: !state.auto.on }); };
+
+/* Mulai cukup sekali tekan; berhenti harus ditahan, supaya rekaman tidak putus karena tersenggol. */
+function recorder(what) {
+	const title = el('b'), note = el('small'), n = el('button', 'rec', el('i'), el('span', '', title, note));
+	let on = false, timer = null, held = false;
+	const release = () => { clearTimeout(timer); timer = null; flag(n, 'hold', false); };
+	n.onpointerdown = () => {
+		held = false;
+		if (!on) return;
+		flag(n, 'hold', true);
+		timer = setTimeout(() => { held = true; release(); buzz(40); send({ a: what, on: false }); }, 700);
+	};
+	n.onpointerup = n.onpointerleave = n.onpointercancel = release;
+	n.oncontextmenu = e => e.preventDefault();
+	n.onclick = e => {
+		if (held) { held = false; return; }
+		if (!on) {
+			buzz(18); send({ a: what, on: true });
+			/* OBS hanya menampilkan alasannya di laptop, jadi HP harus ikut memberi tahu. */
+			if (what === 'obs') setTimeout(() => { if (!on) toast(S.noStart, true); }, 4000);
+		}
+		else if (e.detail === 0) send({ a: what, on: false }); /* papan ketik atau pembaca layar */
+		else toast(S.holdTip);
+	};
+	n.show = (isOn, head, sub, enabled) => { on = isOn; flag(n, 'on', isOn); text(title, head); text(note, sub); n.disabled = !enabled; };
+	return n;
+}
+const recObs = recorder('obs'), recCam = recorder('cam');
+$('deck').append(recObs, recCam);
+
+function quickMic(first) {
+	const pic = icon('mic'), name = el('span', 'cut'), bar = meter(), n = el('button', 'mic', pic, name, bar);
+	let muted = false;
+	n.onclick = () => { buzz(18); send({ a: 'mute', mic: first.id, on: !muted }); };
+	n.level = bar.set;
+	n.show = m => { muted = m.mute; text(name, m.name); flag(n, 'mute', muted); pic.set(muted ? 'mute' : 'mic'); n.setAttribute('aria-label', `${m.name}, ${muted ? S.muted : S.mute}`); n.setAttribute('aria-pressed', muted); };
+	return n;
+}
+
+/* ---- halaman 2: layar ---- */
+function output(first, i) {
+	const shown = el('span'), name = el('strong', 'cut'), screen = el('div', 'dim cut'), select = el('select'), button = el('button', 'show');
+	const n = el('div', 'card out', el('div', 'head', el('div', 'tv', shown), el('div', 'what', name, screen)), el('div', 'do', el('label', 'pick', select), button));
+	let on = false, known = '';
+	select.setAttribute('aria-label', S.scene);
+	select.onchange = () => { buzz(); send({ a: 'outscene', i, id: select.value }); };
+	button.onclick = () => { buzz(18); send({ a: 'out', i, on: !on }); };
+	n.show = o => {
+		on = o.on;
+		const names = JSON.stringify(state.scenes);
+		if (names !== known) { known = names; select.replaceChildren(...state.scenes.map(s => new Option(s.name, s.id))); }
+		if (document.activeElement !== select || select.value !== o.scene) select.value = o.scene;
+		const scene = state.scenes.find(s => s.id === o.scene);
+		text(shown, scene ? scene.name : ''); text(name, o.name); text(screen, o.screen); text(button, on ? S.close : S.show);
+		button.setAttribute('aria-label', `${on ? S.close : S.show} ${o.name}`);
+		flag(n, 'on', on);
+	};
+	return n;
+}
+
+/* ---- halaman 3: suara ---- */
+let micId = memory.get('mic');
+function micTab(first) {
+	const pic = icon('mic'), name = el('span', 'cut'), bar = meter(), n = el('button', 'mic', pic, name, bar);
+	n.onclick = () => { micId = first.id; memory.set('mic', micId); showSound(); };
+	n.level = bar.set;
+	n.show = m => { text(name, m.name); flag(n, 'mute', m.mute); flag(n, 'sel', m.id === micId); pic.set(m.mute ? 'mute' : 'mic'); n.setAttribute('aria-pressed', m.id === micId); };
+	return n;
+}
+function presetButton(p) {
+	const name = el('span'), note = el('small'), n = el('button', 'preset', name, note);
+	n.onclick = () => { buzz(18); send({ a: 'preset', mic: micId, id: p.id }); };
+	n.show = p => {
+		const m = mic(), on = m.preset === p.id;
+		text(name, p.name); text(note, on && m.edited ? S.edited : p.mine ? S.mine : ''); note.hidden = !note.textContent;
+		flag(n, 'on', on); n.setAttribute('aria-pressed', on);
+	};
+	return n;
+}
+const mic = () => state.mics.find(m => m.id === micId);
+const set = (k, v) => send({ a: 'set', mic: micId, k, v }, k + micId);
+const percent = v => Math.round(v * 100) + '%';
+const DECAY = [.3, 6];
+const ui = {};
+function buildSound() {
+	const pic = icon('mic'), label = el('span');
+	ui.name = el('h2', 'cut'); ui.note = el('div', 'dim');
+	ui.mute = el('button', 'mutebig', pic, label);
+	ui.mute.show = on => { flag(ui.mute, 'on', on); pic.set(on ? 'mute' : 'mic'); text(label, on ? S.muted : S.mute); ui.mute.setAttribute('aria-pressed', on); };
+	ui.mute.onclick = () => { buzz(18); send({ a: 'mute', mic: micId, on: !mic().mute }); };
+	ui.vol = slider(S.volume, 'var(--teal)', v => v < .02 ? '-∞ dB' : (60 * Math.log10(v)).toFixed(1).replace('-0.0', '0.0') + ' dB', v => send({ a: 'vol', mic: micId, v }, 'vol' + micId));
+	ui.meter = meter();
+	ui.reset = el('button', 'link', S.reset);
+	ui.reset.onclick = () => { buzz(); send({ a: 'reset', mic: micId }); };
+	ui.presets = el('div'); ui.presets.id = 'presets';
+	ui.ampOn = toggle('var(--amp)', S.amp, on => set('amp_on', on ? 1 : 0));
+	ui.drive = slider(S.drive, 'var(--amp)', percent, v => set('drive', v * 100));
+	ui.roomOn = toggle('var(--room)', S.room, on => set('room_on', on ? 1 : 0));
+	ui.wet = slider(S.wet, 'var(--room)', percent, v => set('wet', v * 100));
+	ui.decay = slider(S.decay, 'var(--room)', v => (DECAY[0] + v * (DECAY[1] - DECAY[0])).toFixed(1) + ' ' + S.seconds, v => set('decay', DECAY[0] + v * (DECAY[1] - DECAY[0])));
+	$('micpanel').append(
+		el('div', 'card', el('div', 'line', el('div', '', ui.name, ui.note), ui.mute), ui.vol, ui.meter),
+		el('div', 'card', el('div', 'line', el('h2', '', S.preset), ui.reset), ui.presets),
+		el('div', 'card', el('div', 'line', el('h2', '', S.amp), ui.ampOn), ui.drive),
+		el('div', 'card', el('div', 'line', el('h2', '', S.room), ui.roomOn), ui.wet, ui.decay));
+}
+function showSound() {
+	if (!mic()) micId = state.mics.length ? state.mics[0].id : null;
+	const m = mic();
+	list($('mics'), state.mics, m => m.id, micTab);
+	$('nomic').hidden = !!m; $('micpanel').hidden = !m; $('mics').hidden = state.mics.length < 2;
+	if (!m) { $('micpanel').style.display = 'none'; return; }
+	$('micpanel').style.display = 'grid';
+	text(ui.name, m.name); text(ui.note, m.on ? '' : S.idleMic); ui.note.hidden = m.on;
+	ui.mute.show(m.mute);
+	const changed = ui.last !== m.id; ui.last = m.id;
+	if (changed) for (const s of [ui.vol, ui.drive, ui.wet, ui.decay]) s.onpointerup();
+	ui.vol.show(m.vol);
+	list(ui.presets, state.presets, p => p.id, presetButton);
+	ui.reset.disabled = !m.edited;
+	ui.ampOn.show(m.amp_on); ui.drive.show(m.drive / 100, m.amp_on);
+	ui.roomOn.show(m.room_on); ui.wet.show(m.wet / 100, m.room_on); ui.decay.show((m.decay - DECAY[0]) / (DECAY[1] - DECAY[0]), m.room_on);
+}
+
+/* ---- terima keadaan ---- */
+function receive(d) {
+	online(true);
+	if (d.t === 'l') {
+		if (!state) return;
+		state.mics.forEach((m, i) => {
+			const a = $('quick').known?.get(m.id), b = $('mics').known?.get(m.id);
+			if (a) a.level(d.v[i]);
+			if (b) b.level(d.v[i]);
+			if (m.id === micId) ui.meter.set(d.v[i]);
+		});
+	}
+	if (d.t !== 's') return;
+	state = d;
+	showScenes(); showStage();
+	list($('trans'), state.trans, t => t, transitionButton);
+	const auto = $('auto');
+	auto.hidden = !state.auto.ready && !state.auto.on;
+	flag(auto, 'on', state.auto.on); text(auto.lastElementChild, state.auto.on ? S.autoOn : S.auto); auto.setAttribute('aria-pressed', state.auto.on);
+	list($('quick'), state.mics, m => m.id, quickMic);
+	$('quick').hidden = !state.mics.length;
+	const o = state.obs, c = state.cam;
+	recObs.show(o.on, o.on ? time(o.sec) : S.recObs, o.on ? S.hold : S.full, true);
+	recCam.show(c.on, c.busy ? S.saving : c.on ? time(c.sec) : S.recCam, c.on ? S.hold : c.count ? S.each(c.count) : S.pickCam, c.on || (c.count && !c.busy));
+	const clock = $('clock');
+	clock.hidden = !o.on && !c.on;
+	text(clock, time(Math.max(o.on ? o.sec : 0, c.on ? c.sec : 0)));
+	list($('p1'), state.outs, (x, i) => i, output);
+	flag(nav[1], 'lit', state.outs.some(x => x.on));
+	showSound();
+	const m = state.msg;
+	if (lastMessage !== null && m.n !== lastMessage && m.text) toast(m.text, m.bad);
+	lastMessage = m.n;
+}
+
+/* ---- mulai ---- */
+const nav = S.nav.map((name, i) => {
+	const b = el('button', '', icon('nav' + i), el('span', '', name));
+	b.onclick = () => page(i);
+	document.querySelector('nav').append(b);
+	return b;
+});
+function page(i) {
+	nav.forEach((b, n) => { flag(b, 'on', n === i); b.setAttribute('aria-pressed', n === i); flag($('p' + n), 'on', n === i); });
+	memory.set('page', i);
+}
+buildSound();
+page(Math.min(2, +memory.get('page') || 0));
+text($('nomic'), S.noMic);
+$('trans').setAttribute('aria-label', S.transition);
+text($('watch').lastElementChild, S.watch); text($('studio').lastElementChild, S.studio);
+watch(0); watch(1);
+text($('lost').firstElementChild, S.lost); text($('lost').lastElementChild, S.lostTip);
+const pairText = $('pair').querySelector('div'); text(pairText.firstElementChild, S.pair); text(pairText.lastElementChild, S.pairTip);
+$('pin').setAttribute('aria-label', S.pair);
+if (document.documentElement.requestFullscreen) {
+	$('full').hidden = false; $('full').setAttribute('aria-label', S.fullscreen);
+	$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+}
+connect();
+</script>
+</body>
+</html>
